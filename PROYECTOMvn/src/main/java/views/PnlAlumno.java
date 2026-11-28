@@ -4,6 +4,7 @@ import com.toedter.calendar.JDateChooser;
 import controller.AlumnoController;
 import estilos.Estilos;
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
@@ -96,7 +97,12 @@ public class PnlAlumno extends JPanel
     private final Map<JComponent, JLabel> titulos = new LinkedHashMap<>();
     private JPanel panelMaterias;
 
+    private int pasoActual = 1;
+    private final JPanel pnlCards = new JPanel(new CardLayout());
+    private final JLabel lblTitulo = new JLabel();
     private final JLabel lblResumen = new JLabel(" ");
+    private final JButton btnAnterior = new JButton("Anterior");
+    private final JButton btnSiguiente = new JButton("Siguiente");
     private final JButton btnRestablecer = new JButton("Restablecer");
     private final JButton btnCancelar = new JButton("Cancelar");
     private final JButton btnGuardar = new JButton();
@@ -123,29 +129,40 @@ public class PnlAlumno extends JPanel
      */
     public void enfocar()
     {
-        txtNombre.requestFocusInWindow();
+        if (pasoActual == 1)
+        {
+            txtNombre.requestFocusInWindow();
+        } else
+        {
+            cmbCarrera.requestFocusInWindow();
+        }
     }
 
-    /**
-     * Al mostrarse, Enter activa "Guardar"; al ocultarse se quita.
-     */
+    private void actualizarBotonPorDefecto()
+    {
+        if (SwingUtilities.getRootPane(this) != null)
+        {
+            SwingUtilities.getRootPane(this).setDefaultButton(pasoActual == 1 ? btnSiguiente : btnGuardar);
+        }
+    }
+
     @Override
     public void addNotify()
     {
         super.addNotify();
-        if (SwingUtilities.getRootPane(this) != null)
-        {
-            SwingUtilities.getRootPane(this).setDefaultButton(btnGuardar);
-        }
+        actualizarBotonPorDefecto();
     }
 
     @Override
     public void removeNotify()
     {
-        if (SwingUtilities.getRootPane(this) != null
-                && SwingUtilities.getRootPane(this).getDefaultButton() == btnGuardar)
+        if (SwingUtilities.getRootPane(this) != null)
         {
-            SwingUtilities.getRootPane(this).setDefaultButton(null);
+            JButton def = SwingUtilities.getRootPane(this).getDefaultButton();
+            if (def == btnGuardar || def == btnSiguiente)
+            {
+                SwingUtilities.getRootPane(this).setDefaultButton(null);
+            }
         }
         super.removeNotify();
     }
@@ -158,14 +175,13 @@ public class PnlAlumno extends JPanel
         JPanel raiz = this;
         setBackground(Estilos.CREMA_CLARO);
 
-        // ---- título: NUEVO ALUMNO / EDITANDO · No. control ----
-        JLabel titulo = new JLabel(original == null ? "NUEVO ALUMNO" : "EDITANDO · " + original.getNo_control());
-        titulo.setFont(Estilos.fuente(java.awt.Font.PLAIN, 30));
-        titulo.setForeground(Estilos.AZUL);
-        titulo.setBorder(BorderFactory.createCompoundBorder(
+        // ---- título: NUEVO ALUMNO / EDITANDO ----
+        lblTitulo.setFont(Estilos.fuente(java.awt.Font.PLAIN, 26));
+        lblTitulo.setForeground(Estilos.AZUL);
+        lblTitulo.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 2, 0, Estilos.NEGRO),
                 BorderFactory.createEmptyBorder(10, 16, 8, 16)));
-        raiz.add(titulo, BorderLayout.NORTH);
+        raiz.add(lblTitulo, BorderLayout.NORTH);
 
         // ---- estilos del proyecto (antes de registrar los campos) ----
         for (JTextField t : new JTextField[]
@@ -187,56 +203,79 @@ public class PnlAlumno extends JPanel
             }
         }
 
-        // ---- formulario: una columna, con los campos cortos en pares ----
-        JPanel form = new PanelAjustable(new GridBagLayout());
-        form.setOpaque(false);
-        form.setBorder(BorderFactory.createEmptyBorder(12, 16, 8, 16));
-        GridBagConstraints g = new GridBagConstraints();
-        g.fill = GridBagConstraints.HORIZONTAL;
-        g.anchor = GridBagConstraints.NORTHWEST;
-        g.weightx = 1;
+        // ==========================================
+        // PASO 1: DATOS PERSONALES (sin scroll)
+        // ==========================================
+        JPanel pnlPersonales = new JPanel(new GridBagLayout());
+        pnlPersonales.setOpaque(false);
+        pnlPersonales.setBorder(BorderFactory.createEmptyBorder(12, 16, 8, 16));
+        GridBagConstraints g1 = new GridBagConstraints();
+        g1.fill = GridBagConstraints.HORIZONTAL;
+        g1.anchor = GridBagConstraints.NORTHWEST;
+        g1.weightx = 1;
 
-        seccion(form, g, 0, "Datos personales");
-        campo(form, g, 1, 0, 2, "Nombre(s)", txtNombre);
-        campo(form, g, 2, 0, 1, "Apellido paterno", txtApPat);
-        campo(form, g, 2, 1, 1, "Apellido materno", txtApMat);
-        campo(form, g, 3, 0, 1, "Fecha de nacimiento", dcNacimiento);
-        campo(form, g, 3, 1, 1, "No. de control", txtNoControl);
+        seccion(pnlPersonales, g1, 0, "Datos personales");
+        campo(pnlPersonales, g1, 1, 0, 2, "Nombre(s)", txtNombre);
+        campo(pnlPersonales, g1, 2, 0, 1, "Apellido paterno", txtApPat);
+        campo(pnlPersonales, g1, 2, 1, 1, "Apellido materno", txtApMat);
+        campo(pnlPersonales, g1, 3, 0, 1, "Fecha de nacimiento", dcNacimiento);
+        campo(pnlPersonales, g1, 3, 1, 1, "No. de control", txtNoControl);
 
-        seccion(form, g, 4, "Datos académicos");
-        campo(form, g, 5, 0, 2, "Carrera", cmbCarrera);
-        campo(form, g, 6, 0, 1, "Correo", txtCorreo);
-        campo(form, g, 6, 1, 1, "Promedio (0 a 100)", txtPromedio);
+        g1.gridx = 0;
+        g1.gridy = 4;
+        g1.weighty = 1;
+        pnlPersonales.add(javax.swing.Box.createVerticalGlue(), g1);
 
-        // materias: casillas en 2 columnas (se ven todas, sin Ctrl+clic)
+        // ==========================================
+        // PASO 2: DATOS ACADÉMICOS (sin scroll)
+        // ==========================================
+        JPanel pnlAcademicos = new JPanel(new GridBagLayout());
+        pnlAcademicos.setOpaque(false);
+        pnlAcademicos.setBorder(BorderFactory.createEmptyBorder(12, 16, 8, 16));
+        GridBagConstraints g2 = new GridBagConstraints();
+        g2.fill = GridBagConstraints.HORIZONTAL;
+        g2.anchor = GridBagConstraints.NORTHWEST;
+        g2.weightx = 1;
+
+        seccion(pnlAcademicos, g2, 0, "Datos académicos");
+        campo(pnlAcademicos, g2, 1, 0, 2, "Carrera", cmbCarrera);
+        campo(pnlAcademicos, g2, 2, 0, 1, "Correo", txtCorreo);
+        campo(pnlAcademicos, g2, 2, 1, 1, "Promedio (0 a 100)", txtPromedio);
+
+        // materias: casillas en 2 columnas
         panelMaterias = new JPanel(new GridLayout(0, 2, 10, 4));
         panelMaterias.setBackground(Estilos.CREMA_CLARO);
         panelMaterias.setOpaque(true);
         panelMaterias.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
-        List<ItemCatalogo> lista = materiasMarcadas();
+        List<ItemCatalogo> lista = materias;
+        if (lista == null || lista.isEmpty())
+        {
+            lista = new ArrayList<>();
+            for (int i = 0; i < MATERIAS_RESPALDO.length; i++)
+            {
+                lista.add(new ItemCatalogo(-(i + 1), MATERIAS_RESPALDO[i]));
+            }
+        }
         for (ItemCatalogo m : lista)
         {
-            agregarCasilla(m.getNombre());
+            agregarCasilla(m);
         }
         JScrollPane spMaterias = new JScrollPane(panelMaterias);
         Estilos.estilizarScroll(spMaterias);
-        spMaterias.setPreferredSize(new Dimension(0, 104));
+        spMaterias.setPreferredSize(new Dimension(0, 110));
         spMaterias.getVerticalScrollBar().setUnitIncrement(16);
-        campo(form, g, 7, 0, 2, "Materias que cursa", spMaterias);
+        campo(pnlAcademicos, g2, 3, 0, 2, "Materias que cursa", spMaterias);
 
-        // relleno para que todo quede arriba
-        g.gridx = 0;
-        g.gridy = 8;
-        g.weighty = 1;
-        form.add(javax.swing.Box.createVerticalGlue(), g);
+        g2.gridx = 0;
+        g2.gridy = 4;
+        g2.weighty = 1;
+        pnlAcademicos.add(javax.swing.Box.createVerticalGlue(), g2);
 
-        // si la ventana es chica, el formulario se desplaza
-        JScrollPane scroll = new JScrollPane(form,
-                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getViewport().setBackground(Estilos.CREMA_CLARO);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-        raiz.add(scroll, BorderLayout.CENTER);
+        // ---- contenedor de tarjetas ----
+        pnlCards.setOpaque(false);
+        pnlCards.add(pnlPersonales, "personales");
+        pnlCards.add(pnlAcademicos, "academicos");
+        raiz.add(pnlCards, BorderLayout.CENTER);
 
         // ---- carrera ----
         DefaultComboBoxModel<ItemCatalogo> mCarreras = new DefaultComboBoxModel<>();
@@ -250,7 +289,6 @@ public class PnlAlumno extends JPanel
         }
         cmbCarrera.setModel(mCarreras);
 
-
         // ---- pie: resumen + botones ----
         JPanel pie = new JPanel(new BorderLayout());
         pie.setBackground(Estilos.CREMA);
@@ -262,6 +300,7 @@ public class PnlAlumno extends JPanel
         lblResumen.setForeground(Estilos.AZUL_OSCURO);
         lblResumen.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
         pie.add(lblResumen, BorderLayout.NORTH);
+
         Estilos.estilizarBoton(btnRestablecer);
         VtnAdministrador.compactar(btnRestablecer, 18);
         btnRestablecer.setBorder(BorderFactory.createCompoundBorder(
@@ -271,42 +310,61 @@ public class PnlAlumno extends JPanel
         btnRestablecer.setVisible(original != null);
         btnRestablecer.addActionListener(e -> llenar(original));
 
-        // botones del mismo ancho, en una fila que siempre cabe en el panel
-        JPanel der = new JPanel(new GridLayout(1, 0, 8, 0));
+        btnAnterior.setText("Anterior");
+        Estilos.estilizarBoton(btnAnterior);
+        VtnAdministrador.compactar(btnAnterior, 18);
+        Estilos.icono(btnAnterior, FontAwesomeSolid.ARROW_LEFT, 16);
+        btnAnterior.setToolTipText("Regresar al paso de datos personales");
+        btnAnterior.addActionListener(e -> anterior());
+
+        btnSiguiente.setText("Siguiente");
+        Estilos.estilizarBotonPrincipal(btnSiguiente);
+        VtnAdministrador.compactar(btnSiguiente, 18);
+        Estilos.icono(btnSiguiente, FontAwesomeSolid.ARROW_RIGHT, 16);
+        btnSiguiente.setToolTipText("Continuar a datos académicos (Enter)");
+        btnSiguiente.addActionListener(e -> siguiente());
+
+        btnGuardar.setText(original == null ? "Guardar alumno" : "Guardar cambios");
+        Estilos.estilizarBotonPrincipal(btnGuardar);
+        VtnAdministrador.compactar(btnGuardar, 18);
+        Estilos.icono(btnGuardar, FontAwesomeSolid.SAVE, 16);
+        btnGuardar.setToolTipText("Guardar (Enter)");
+        btnGuardar.addActionListener(e -> guardar());
+
+        Estilos.estilizarBoton(btnCancelar);
+        VtnAdministrador.compactar(btnCancelar, 18);
+        Estilos.icono(btnCancelar, FontAwesomeSolid.TIMES, 16);
+        btnCancelar.setToolTipText("Salir sin guardar (Esc)");
+        btnCancelar.addActionListener(e -> cancelar());
+
+        for (JButton b : new JButton[]
+        {
+            btnCancelar, btnAnterior, btnSiguiente, btnGuardar
+        })
+        {
+            b.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(Estilos.NEGRO, 2), BorderFactory.createEmptyBorder(5, 10, 5, 10)));
+        }
+
+        JPanel der = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         der.setOpaque(false);
         if (original != null)
         {
             der.add(btnRestablecer);
         }
-        btnGuardar.setText(original == null ? "Guardar alumno" : "Guardar cambios");
-        Estilos.estilizarBoton(btnCancelar);
-        Estilos.estilizarBotonPrincipal(btnGuardar);
-        VtnAdministrador.compactar(btnCancelar, 18);
-        VtnAdministrador.compactar(btnGuardar, 18);
-        for (JButton b : new JButton[]
-        {
-            btnCancelar, btnGuardar
-        })
-        {
-            b.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(Estilos.NEGRO, 2), BorderFactory.createEmptyBorder(5, 6, 5, 6)));
-        }
-        Estilos.icono(btnCancelar, FontAwesomeSolid.TIMES, 16);
-        Estilos.icono(btnGuardar, FontAwesomeSolid.SAVE, 16);
-        btnCancelar.setToolTipText("Salir sin guardar (Esc)");
-        btnGuardar.setToolTipText("Guardar (Enter)");
-        btnCancelar.addActionListener(e -> cancelar());
-        btnGuardar.addActionListener(e -> guardar());
+        der.add(btnAnterior);
         der.add(btnCancelar);
+        der.add(btnSiguiente);
         der.add(btnGuardar);
         pie.add(der, BorderLayout.SOUTH);
         raiz.add(pie, BorderLayout.SOUTH);
 
         // Esc cancela mientras el cursor esté dentro del formulario
-        // (Enter = Guardar se configura en addNotify)
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
                 .put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "cancelar");
         getActionMap().put("cancelar", VtnAdministrador.accion(this::cancelar));
+
+        actualizarVistaPasos();
     }
 
     private void seccion(JPanel p, GridBagConstraints g, int fila, String texto)
@@ -356,9 +414,10 @@ public class PnlAlumno extends JPanel
         titulos.put(c, titulo);
     }
 
-    private JCheckBox agregarCasilla(String materia)
+    private JCheckBox agregarCasilla(ItemCatalogo materia)
     {
-        JCheckBox chk = new JCheckBox(materia);
+        JCheckBox chk = new JCheckBox(materia.getNombre());
+        chk.putClientProperty("materia", materia);
         chk.setOpaque(false);
         chk.setFont(VtnAdministrador.TEXTO);
         chk.setForeground(Estilos.NEGRO);
@@ -393,11 +452,14 @@ public class PnlAlumno extends JPanel
         cmbCarrera.setSelectedItem(carrera);
 
         List<String> suyas = VtnAdministrador.nombresMaterias(a.getMaterias());
-        for (String m : suyas)
+        if (a.getMaterias() != null)
         {
-            if (buscarCasilla(m) == null)
+            for (ItemCatalogo m : a.getMaterias())
             {
-                agregarCasilla(m); // materia que ya no está en el catálogo
+                if (m != null && m.getNombre() != null && buscarCasilla(m.getNombre()) == null)
+                {
+                    agregarCasilla(m); // materia que ya no está en el catálogo
+                }
             }
         }
         for (JCheckBox chk : chkMaterias)
@@ -557,7 +619,9 @@ public class PnlAlumno extends JPanel
     {
         if (original == null)
         {
-            lblResumen.setText("Todos los campos son obligatorios");
+            lblResumen.setText(pasoActual == 1
+                    ? "Paso 1 de 2: Completa los datos personales y presiona Siguiente"
+                    : "Paso 2 de 2: Selecciona la carrera y materias, luego Guarda");
             return;
         }
         List<String> c = cambios();
@@ -567,10 +631,70 @@ public class PnlAlumno extends JPanel
         btnRestablecer.setEnabled(!c.isEmpty());
     }
 
+    private void actualizarVistaPasos()
+    {
+        CardLayout cl = (CardLayout) pnlCards.getLayout();
+        if (pasoActual == 1)
+        {
+            lblTitulo.setText(original == null
+                    ? "NUEVO ALUMNO · PASO 1/2: DATOS PERSONALES"
+                    : "EDITANDO · " + original.getNo_control() + " (PASO 1/2: DATOS PERSONALES)");
+            cl.show(pnlCards, "personales");
+            btnAnterior.setVisible(false);
+            btnSiguiente.setVisible(true);
+            btnGuardar.setVisible(false);
+            actualizarBotonPorDefecto();
+            txtNombre.requestFocusInWindow();
+        } else
+        {
+            lblTitulo.setText(original == null
+                    ? "NUEVO ALUMNO · PASO 2/2: DATOS ACADÉMICOS"
+                    : "EDITANDO · " + original.getNo_control() + " (PASO 2/2: DATOS ACADÉMICOS)");
+            cl.show(pnlCards, "academicos");
+            btnAnterior.setVisible(true);
+            btnSiguiente.setVisible(false);
+            btnGuardar.setVisible(true);
+            actualizarBotonPorDefecto();
+            cmbCarrera.requestFocusInWindow();
+        }
+        actualizarResumen();
+    }
+
+    private void siguiente()
+    {
+        if (validarDatosPersonales())
+        {
+            pasoActual = 2;
+            actualizarVistaPasos();
+        }
+    }
+
+    private void anterior()
+    {
+        limpiarErrores();
+        pasoActual = 1;
+        actualizarVistaPasos();
+    }
+
     // ==================================================================
     // VALIDAR Y GUARDAR
     // ==================================================================
-    private boolean validar()
+    private boolean enfocarPrimerError()
+    {
+        for (Map.Entry<JComponent, JLabel> e : errores.entrySet())
+        {
+            if (!e.getValue().getText().isBlank())
+            {
+                JComponent c = e.getKey();
+                (c instanceof JDateChooser ? ((JDateChooser) c).getDateEditor().getUiComponent() : c)
+                        .requestFocusInWindow();
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean validarDatosPersonales()
     {
         limpiarErrores();
         String nombre = txtNombre.getText().trim();
@@ -578,7 +702,6 @@ public class PnlAlumno extends JPanel
         String apMat = txtApMat.getText().trim();
         Date fecha = dcNacimiento.getDate();
         String noControl = txtNoControl.getText().trim();
-        String correo = txtCorreo.getText().trim();
 
         if (!ValidadorAlumno.nombreValido(nombre))
         {
@@ -606,6 +729,15 @@ public class PnlAlumno extends JPanel
         {
             marcarError(txtNoControl, "Ya está registrado");
         }
+
+        return enfocarPrimerError();
+    }
+
+    private boolean validarDatosAcademicos()
+    {
+        limpiarErrores();
+        String correo = txtCorreo.getText().trim();
+
         if (ValidadorAlumno.seleccionCb(cmbCarrera.getSelectedIndex()))
         {
             marcarError(cmbCarrera, "Elige una carrera");
@@ -618,29 +750,8 @@ public class PnlAlumno extends JPanel
         {
             marcarError(txtPromedio, "Número entre 0 y 100");
         }
-//        if (ValidadorAlumno.materiasVacias(materiasMarcadas()))
-//        {
-//            marcarError((JComponent) panelMaterias.getParent().getParent(), "Marca al menos una materia");
-//        }
 
-        // llevar el cursor al primer campo con error
-        for (Map.Entry<JComponent, JLabel> e : errores.entrySet())
-        {
-            if (!e.getValue().getText().isBlank())
-            {
-                JComponent c = e.getKey();
-                // desplazar el formulario hasta el campo con error
-                if (c.getParent() instanceof JComponent)
-                {
-                    JComponent celda = (JComponent) c.getParent();
-                    celda.scrollRectToVisible(new java.awt.Rectangle(0, 0, celda.getWidth(), celda.getHeight()));
-                }
-                (c instanceof JDateChooser ? ((JDateChooser) c).getDateEditor().getUiComponent() : c)
-                        .requestFocusInWindow();
-                return false;
-            }
-        }
-        return true;
+        return enfocarPrimerError();
     }
 
     private void marcarError(JComponent c, String msg)
@@ -667,15 +778,17 @@ public class PnlAlumno extends JPanel
 
     private void guardar()
     {
-        if (!validar())
+        if (!validarDatosPersonales())
+        {
+            pasoActual = 1;
+            actualizarVistaPasos();
+            return;
+        }
+        if (!validarDatosAcademicos())
         {
             return;
         }
         List<ItemCatalogo> materias = materiasMarcadas();
-//        for (ItemCatalogo m : materiasMarcadas())
-//        {
-//            materias.add(new ItemCatalogo(0, m));
-//        }
         Alumno alumno = new Alumno(
                 txtNoControl.getText().trim(),
                 nombreCompleto(),
@@ -697,7 +810,39 @@ public class PnlAlumno extends JPanel
         }
         log.info("Alumno {} {} (No. Control {})", alumno.getNombre(),
                 original == null ? "registrado" : "actualizado", alumno.getNo_control());
-        alTerminar.accept(alumno);
+        if (original == null)
+        {
+            JOptionPane.showMessageDialog(this,
+                    "Alumno " + alumno.getNombre() + " registrado con éxito.",
+                    "Registro exitoso", JOptionPane.INFORMATION_MESSAGE);
+            limpiarFormulario();
+            if (alTerminar != null)
+            {
+                alTerminar.accept(alumno);
+            }
+        } else
+        {
+            alTerminar.accept(alumno);
+        }
+    }
+
+    public void limpiarFormulario()
+    {
+        txtNombre.setText("");
+        txtApPat.setText("");
+        txtApMat.setText("");
+        dcNacimiento.setDate(null);
+        txtNoControl.setText("");
+        cmbCarrera.setSelectedIndex(0);
+        txtCorreo.setText("");
+        txtPromedio.setText("");
+        for (JCheckBox chk : chkMaterias)
+        {
+            chk.setSelected(false);
+        }
+        limpiarErrores();
+        pasoActual = 1;
+        actualizarVistaPasos();
     }
 
     /**

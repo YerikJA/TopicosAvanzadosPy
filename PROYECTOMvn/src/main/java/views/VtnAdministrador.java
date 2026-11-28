@@ -68,6 +68,8 @@ public class VtnAdministrador extends javax.swing.JFrame
     private static final Logger log = LoggerFactory.getLogger(VtnAdministrador.class);
 
     private static final String TODAS = "Todas";
+    private static final String SELECCIONAR_CARRERA = "Selecciona una carrera";
+    private static final String SELECCIONAR_MATERIA = "Selecciona una materia";
     private static final SimpleDateFormat FORMATO_FECHA = new SimpleDateFormat("dd/MM/yyyy");
 
     // ---------- ESTADO ----------
@@ -114,8 +116,10 @@ public class VtnAdministrador extends javax.swing.JFrame
     private final JTable tabla = new JTable(modelo);
     private final JLabel lblContador = new JLabel();
 
-    // área de la tabla: muestra la tabla o un aviso cuando no hay nada que mostrar
+    // área de la tabla: muestra la tabla, un aviso o el formulario de nuevo alumno
     private final JPanel areaTabla = new JPanel(new java.awt.CardLayout());
+    private final JPanel pnlContenedorFormulario = new JPanel(new BorderLayout());
+    private boolean modoFormularioActivo = false;
     private final JLabel lblAvisoIcono = new JLabel();
     private final JLabel lblAvisoTitulo = new JLabel();
     private final JLabel lblAvisoTexto = new JLabel();
@@ -428,9 +432,11 @@ public class VtnAdministrador extends javax.swing.JFrame
         // tarjeta con borde negro y sombra, como las demás pantallas
         JPanel tarjeta = new JPanel(new BorderLayout());
         Estilos.estilizarPanelConSombra(tarjeta);
+        pnlContenedorFormulario.setOpaque(false);
         areaTabla.setOpaque(false);
         areaTabla.add(scroll, "tabla");
         areaTabla.add(crearAvisoTabla(), "aviso");
+        areaTabla.add(pnlContenedorFormulario, "formulario");
         tarjeta.add(areaTabla, BorderLayout.CENTER);
         return tarjeta;
     }
@@ -522,6 +528,10 @@ public class VtnAdministrador extends javax.swing.JFrame
      */
     private void mostrarAviso(boolean sinAlumnos)
     {
+        if (modoFormularioActivo)
+        {
+            return;
+        }
         avisoSinAlumnos = sinAlumnos;
         if (sinAlumnos)
         {
@@ -542,6 +552,23 @@ public class VtnAdministrador extends javax.swing.JFrame
             Estilos.icono(btnAviso, FontAwesomeSolid.BROOM, 18);
             lblAvisoAtajo.setText(" ");
         }
+        ((java.awt.CardLayout) areaTabla.getLayout()).show(areaTabla, "aviso");
+    }
+
+    private void mostrarAvisoBusqueda()
+    {
+        if (modoFormularioActivo)
+        {
+            return;
+        }
+        avisoSinAlumnos = true;
+        Estilos.icono(lblAvisoIcono, FontAwesomeSolid.SEARCH, 40);
+        lblAvisoTitulo.setText("CONSULTA DE ALUMNOS");
+        lblAvisoTexto.setText("<html><div style='text-align:center;width:340px'>Selecciona una carrera, una materia "
+                + "o escribe en el buscador para consultar alumnos.</div></html>");
+        btnAviso.setText("Nuevo alumno");
+        Estilos.icono(btnAviso, FontAwesomeSolid.USER_PLUS, 18);
+        lblAvisoAtajo.setText("o presiona Ctrl + N");
         ((java.awt.CardLayout) areaTabla.getLayout()).show(areaTabla, "aviso");
     }
 
@@ -749,6 +776,7 @@ public class VtnAdministrador extends javax.swing.JFrame
 
         cargando = true;
         DefaultComboBoxModel<String> mCarreras = new DefaultComboBoxModel<>();
+        mCarreras.addElement(SELECCIONAR_CARRERA);
         mCarreras.addElement(TODAS);
         for (ItemCatalogo c : carreras)
         {
@@ -776,6 +804,7 @@ public class VtnAdministrador extends javax.swing.JFrame
             materias.addAll(nombresMaterias(a.getMaterias()));
         }
         DefaultComboBoxModel<String> mMaterias = new DefaultComboBoxModel<>();
+        mMaterias.addElement(SELECCIONAR_MATERIA);
         mMaterias.addElement(TODAS);
         for (String m : materias)
         {
@@ -785,6 +814,9 @@ public class VtnAdministrador extends javax.swing.JFrame
         if (materiaPrevia != null && materias.contains(materiaPrevia.toString()))
         {
             cmbMateria.setSelectedItem(materiaPrevia);
+        } else
+        {
+            cmbMateria.setSelectedItem(SELECCIONAR_MATERIA);
         }
         cargando = false;
 
@@ -801,11 +833,43 @@ public class VtnAdministrador extends javax.swing.JFrame
         {
             return;
         }
-        String noControlPrevio = seleccionado() != null ? seleccionado().getNo_control() : null;
 
         String texto = txtBuscar.getText().trim().toLowerCase();
+        if (modoFormularioActivo)
+        {
+            if (!texto.isEmpty())
+            {
+                modoFormularioActivo = false;
+                pnlContenedorFormulario.removeAll();
+                pnlContenedorFormulario.revalidate();
+                pnlContenedorFormulario.repaint();
+            } else
+            {
+                return;
+            }
+        }
+
+        String noControlPrevio = seleccionado() != null ? seleccionado().getNo_control() : null;
+
         String carrera = String.valueOf(cmbCarrera.getSelectedItem());
         String materia = String.valueOf(cmbMateria.getSelectedItem());
+
+        boolean hayTexto = !texto.isEmpty();
+        boolean hayCarrera = !SELECCIONAR_CARRERA.equals(carrera) && !carrera.isEmpty() && !"null".equals(carrera);
+        boolean hayMateria = !SELECCIONAR_MATERIA.equals(materia) && !materia.isEmpty() && !"null".equals(materia);
+        boolean tieneFiltro = hayTexto || hayCarrera || hayMateria;
+
+        if (!tieneFiltro)
+        {
+            visibles.clear();
+            modelo.setRowCount(0);
+            mostrarFicha(null);
+            mostrarAvisoBusqueda();
+            lblContador.setText("Selecciona una carrera o busca por nombre/número de control");
+            btnPdf.setEnabled(false);
+            return;
+        }
+
         double min = ((Number) spMin.getValue()).doubleValue();
         double max = ((Number) spMax.getValue()).doubleValue();
         if (min > max)
@@ -825,8 +889,10 @@ public class VtnAdministrador extends javax.swing.JFrame
                     || texto(a.getNo_control()).toLowerCase().contains(texto)
                     || texto(a.getCorreo()).toLowerCase().contains(texto);
             boolean coincideCarrera = TODAS.equals(carrera)
+                    || (!hayCarrera)
                     || texto(a.getCarerra()).equalsIgnoreCase(carrera);
             boolean coincideMateria = TODAS.equals(materia)
+                    || (!hayMateria)
                     || nombresMaterias(a.getMaterias()).contains(materia);
             boolean enRango = a.getPromedio() >= min && a.getPromedio() <= max;
 
@@ -850,7 +916,10 @@ public class VtnAdministrador extends javax.swing.JFrame
         }
 
         // tabla o aviso, según haya algo que mostrar
-        if (todos.isEmpty())
+        if (modoFormularioActivo)
+        {
+            ((java.awt.CardLayout) areaTabla.getLayout()).show(areaTabla, "formulario");
+        } else if (todos.isEmpty())
         {
             mostrarAviso(true);
         } else if (visibles.isEmpty())
@@ -952,14 +1021,43 @@ public class VtnAdministrador extends javax.swing.JFrame
     // ==================================================================
     private void nuevoAlumno()
     {
-        DlgAlumno dlg = new DlgAlumno(this, controllerAdministracion, carreras, materiasCatalogo, null);
-        dlg.setVisible(true);
-        Alumno guardado = dlg.getResultado();
-        if (guardado != null)
-        {
-            limpiarFiltros(); // para que el alumno nuevo se vea seguro
-            recargar(guardado.getNo_control());
-        }
+        modoFormularioActivo = true;
+        PnlAlumno pnl = new PnlAlumno(
+                controllerAdministracion,
+                carreras,
+                materiasCatalogo,
+                null,
+                guardado ->
+                {
+                    if (guardado != null)
+                    {
+                        // Sincroniza datos internos sin salir del formulario
+                        recargar(null);
+                    } else
+                    {
+                        // Clic en Cancelar o tecla Esc: regresa a la vista de alumnos
+                        mostrarVistaAlumnos();
+                    }
+                }
+        );
+
+        pnlContenedorFormulario.removeAll();
+        pnlContenedorFormulario.add(pnl, BorderLayout.CENTER);
+        pnlContenedorFormulario.revalidate();
+        pnlContenedorFormulario.repaint();
+
+        ((java.awt.CardLayout) areaTabla.getLayout()).show(areaTabla, "formulario");
+        mostrarFicha(null);
+        pnl.enfocar();
+    }
+
+    private void mostrarVistaAlumnos()
+    {
+        modoFormularioActivo = false;
+        pnlContenedorFormulario.removeAll();
+        pnlContenedorFormulario.revalidate();
+        pnlContenedorFormulario.repaint();
+        aplicarFiltros();
     }
 
     private void editarSeleccionado()

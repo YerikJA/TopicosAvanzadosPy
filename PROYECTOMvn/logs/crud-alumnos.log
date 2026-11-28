@@ -95,3 +95,22 @@ Caused by: java.sql.SQLSyntaxErrorException: Table 'defaultdb.CAT_MATERIAS' does
 2026-11-25 20:30:57 [AWT-EventQueue-0] INFO  views.DlgAlumno - Alumno Maria Jimenez Peña registrado (No. Control 2)
 2026-11-25 20:51:54 [AWT-EventQueue-0] INFO  views.VtnHome - Ingreso de administrador
 2026-11-25 21:37:59 [AWT-EventQueue-0] INFO  views.VtnHome - Ingreso de administrador
+2026-11-28 13:34:03 [AWT-EventQueue-0] INFO  views.VtnHome - Ingreso de administrador
+2026-11-28 13:39:49 [AWT-EventQueue-0] INFO  views.DlgAlumno - Alumno Victor Manuel Flores Magaña registrado (No. Control 24280843)
+2026-11-28 13:41:03 [AWT-EventQueue-0] INFO  views.DlgAlumno - Alumno Victor Manuel Flores Magaña actualizado (No. Control 24280843)
+2026-11-28 13:41:10 [AWT-EventQueue-0] INFO  v.VtnAdministrador - Alumno con No. Control 24280843 dado de baja
+2026-11-28 13:41:56 [AWT-EventQueue-0] INFO  views.DlgAlumno - Alumno yabibi Flores Quintero registrado (No. Control 24280843)
+2026-11-28 14:52:24 [AWT-EventQueue-0] INFO  views.VtnHome - Ingreso de administrador
+2026-11-28 14:57:07 [AWT-EventQueue-0] INFO  views.PnlAlumno - Alumno jabiporno estrada enriquez registrado (No. Control 24242424)
+2026-11-28 15:26:39 [AWT-EventQueue-0] INFO  views.VtnHome - Ingreso de administrador
+2026-11-28 15:27:36 [AWT-EventQueue-0] INFO  views.PnlAlumno - Alumno jabibiiquez eniquez estada registrado (No. Control 24280843)
+2026-11-28 15:37:25 [AWT-EventQueue-0] INFO  views.PnlAlumno - Alumno jabii en peña registrado (No. Control 242808435)
+2026-11-28 15:56:03 [AWT-EventQueue-0] INFO  views.VtnHome - Ingreso de administrador
+2026-11-28 15:58:24 [AWT-EventQueue-0] INFO  views.PnlAlumno - Alumno Jabi asda asd registrado (No. Control 1212312)
+2026-11-28 16:01:15 [AWT-EventQueue-0] INFO  views.PnlAlumno - Alumno javi asd asdasdasd registrado (No. Control 3123123123)
+2026-11-28 16:02:15 [AWT-EventQueue-0] INFO  views.PnlAlumno - Alumno victor estrada cortes registrado (No. Control 24280843)
+2026-11-28 16:03:53 [AWT-EventQueue-0] INFO  views.DlgAlumno - Alumno victor estrada cortes actualizado (No. Control 24280843)
+2026-11-28 16:06:30 [AWT-EventQueue-0] INFO  views.PnlAlumno - Alumno asdasd asdasd asda registrado (No. Control 24242442)
+2026-11-28 16:25:58 [AWT-EventQueue-0] INFO  views.PnlAlumno - Alumno asasdasd asdasd asdasd registrado (No. Control 123123123)
+2026-11-28 16:28:28 [AWT-EventQueue-0] INFO  views.VtnHome - Ingreso de administrador
+2026-11-28 16:30:30 [AWT-EventQueue-0] INFO  v.VtnAdministrador - Alumno con No. Control 24280843 dado de baja
