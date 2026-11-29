@@ -114,3 +114,5 @@ Caused by: java.sql.SQLSyntaxErrorException: Table 'defaultdb.CAT_MATERIAS' does
 2026-11-28 16:25:58 [AWT-EventQueue-0] INFO  views.PnlAlumno - Alumno asasdasd asdasd asdasd registrado (No. Control 123123123)
 2026-11-28 16:28:28 [AWT-EventQueue-0] INFO  views.VtnHome - Ingreso de administrador
 2026-11-28 16:30:30 [AWT-EventQueue-0] INFO  v.VtnAdministrador - Alumno con No. Control 24280843 dado de baja
+2026-11-28 20:38:44 [AWT-EventQueue-0] INFO  views.VtnHome - Ingreso de administrador
+2026-11-28 20:39:22 [AWT-EventQueue-0] INFO  views.PnlAlumno - Alumno asd asd asd registrado (No. Control 24)
