@@ -220,3 +220,6 @@ Caused by: java.net.SocketException: Se ha anulado una conexión establecida por
 2026-12-01 21:36:08 [AWT-EventQueue-0] INFO  views.VtnHome - Ingreso de administrador
 2026-12-01 21:37:34 [AWT-EventQueue-0] INFO  views.PnlAlumno - Alumno Juanito Perez Jolote registrado (No. Control 1)
 2026-12-01 21:38:23 [AWT-EventQueue-0] INFO  views.DlgAlumno - Alumno Juanito Perez Jolote actualizado (No. Control 1)
+2026-12-01 21:49:25 [AWT-EventQueue-0] INFO  views.VtnHome - Ingreso de administrador
+2026-12-01 21:52:03 [AWT-EventQueue-0] INFO  views.PnlAlumno - Alumno rg dfg dfsg registrado (No. Control 234)
+2026-12-01 22:03:01 [AWT-EventQueue-0] INFO  views.VtnHome - Ingreso de administrador
