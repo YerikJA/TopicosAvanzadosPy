@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.TreeSet;
+import java.util.concurrent.ExecutionException;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultComboBoxModel;
@@ -38,6 +39,7 @@ import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingConstants;
+import javax.swing.SwingWorker;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -45,6 +47,7 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 import model.Alumno;
 import model.ItemCatalogo;
+import model.Sexo;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,24 +56,28 @@ import utils.Pdf;
 /**
  * Ventana principal de administración de alumnos (diseño "lista + detalle").
  *
- * Todo el CRUD se hace desde una sola pantalla: - Consulta: tabla con filtros
- * (se actualiza mientras escribes) y ficha del alumno a la derecha. - Alta:
- * botón "Nuevo alumno" (Ctrl+N) abre PnlAlumno en la misma ventana. - Edición: botón "Editar",
- * doble clic o Enter sobre la tabla abre DlgAlumno con los datos. - Baja: botón
- * "Dar de baja" o tecla Supr, con confirmación.
+ * Todo el CRUD se hace desde una sola pantalla:
+ * - Consulta: tabla con filtros (se actualiza mientras escribes) y ficha del
+ * alumno a la derecha.
+ * - Alta: botón "Nuevo alumno" (Ctrl+N) abre PnlAlumno (3 pasos) en la misma
+ * ventana.
+ * - Edición: botón "Editar", doble clic o Enter sobre la tabla abre PnlEdicion
+ * en la misma ventana (ya no es emergente); la ficha de la derecha sigue
+ * mostrando cómo está guardado el alumno, para comparar.
+ * - Baja: botón "Dar de baja" o tecla Supr, con confirmación (baja lógica).
  *
- * Así el usuario busca al alumno UNA sola vez y actúa sobre él, sin volver a
- * escribir el No. de control en otra pantalla.
+ * HILOS: todo lo que va a la base de datos (cargar, guardar, dar de baja) y el
+ * PDF corre en un SwingWorker. Mientras tanto la ventana sigue respondiendo y
+ * se muestra "Cargando..." / "Guardando...". Los filtros NO van a la base: se
+ * aplican sobre la lista ya cargada, por eso son instantáneos.
  */
 public class VtnAdministrador extends javax.swing.JFrame
 {
 
     private static final Logger log = LoggerFactory.getLogger(VtnAdministrador.class);
 
+    // primera opción de los combos: sin filtro (al abrir se ven TODOS los alumnos)
     private static final String TODAS = "Todas";
-    // primera opción de los combos: sin filtro (la lista no se muestra hasta elegir algo)
-    private static final String SELECCIONAR_CARRERA = "— Elige —";
-    private static final String SELECCIONAR_MATERIA = "— Elige —";
     private static final SimpleDateFormat FORMATO_FECHA = new SimpleDateFormat("dd/MM/yyyy");
 
     // ---------- ESTADO ----------
@@ -79,8 +86,16 @@ public class VtnAdministrador extends javax.swing.JFrame
 
     private List<ItemCatalogo> carreras = new ArrayList<>();       // catálogo (sin el "Seleccione")
     private List<ItemCatalogo> materiasCatalogo = new ArrayList<>(); // catálogo de materias
+    private List<Sexo> sexos = new ArrayList<>();                    // catálogo de sexos
+    private List<Alumno> todos = new ArrayList<>();           // alumnos leídos de la base de datos
     private final List<Alumno> visibles = new ArrayList<>();  // alumnos que muestra la tabla
-    private boolean cargando = false;
+    private boolean cargando = false;         // true mientras se llenan los combos (no filtrar)
+    private boolean datosListos = false;      // true cuando ya se leyó la base de datos
+    private String alumnoAMostrar = null;     // al cerrar alta/edición: alumno a seleccionar
+    private String avisoAlCerrar = null;      // y el mensaje verde que se muestra
+    private FormularioIncrustado formularioActual = null; // alta o edición abierta (null si no hay)
+    private boolean trabajando = false;        // dando de baja o generando PDF (evita doble clic)
+    private boolean preguntandoSalida = false; // ya se está preguntando si salir del alta
 
     // ---------- COMPONENTES ----------
     private final JButton btnNuevo = new JButton("Nuevo alumno");
@@ -92,14 +107,14 @@ public class VtnAdministrador extends javax.swing.JFrame
     private final JTextField txtBuscar = campoTexto("Nombre, No. de control o correo", 22);
     private final JComboBox<String> cmbCarrera = new JComboBox<>();
     private final JComboBox<String> cmbMateria = new JComboBox<>();
-    private final JSpinner spMin = new JSpinner(new SpinnerNumberModel(0.0, 0.0, 100.0, 1.0));
-    private final JSpinner spMax = new JSpinner(new SpinnerNumberModel(100.0, 0.0, 100.0, 1.0));
+    private final JSpinner spMin = new JSpinner(new SpinnerNumberModel(0.0, 0.0, 10.0, 0.5));
+    private final JSpinner spMax = new JSpinner(new SpinnerNumberModel(10.0, 0.0, 10.0, 0.5));
     private final JButton btnLimpiar = new JButton("Limpiar filtros");
 
     private final DefaultTableModel modelo = new DefaultTableModel(
             new String[]
             {
-                "No. control", "Nombre", "Carrera", "Promedio"
+                "No. control", "Nombre", "Carrera", "Semestre", "Promedio"
             }, 0)
     {
         @Override
@@ -111,11 +126,16 @@ public class VtnAdministrador extends javax.swing.JFrame
         @Override
         public Class<?> getColumnClass(int col)
         {
-            return col == 3 ? Double.class : String.class; // para ordenar bien el promedio
+            // para ordenar bien los números (si no, "10" quedaría antes que "9")
+            return col == 3 ? Integer.class : (col == 4 ? Double.class : String.class);
         }
     };
     private final JTable tabla = new JTable(modelo);
     private final JLabel lblContador = new JLabel();
+    private final JLabel lblEstado = new JLabel();   // avisos breves: "Cambios guardados", etc.
+    private final JPanel pnlAvisoBase = new JPanel(new BorderLayout(12, 0)); // franja ámbar: base sin actualizar
+    private final JLabel lblAvisoBase = new JLabel();
+    private javax.swing.Timer timerEstado;
 
     // área de la tabla: muestra la tabla, un aviso o el formulario de nuevo alumno
     private final JPanel areaTabla = new JPanel(new java.awt.CardLayout());
@@ -126,13 +146,16 @@ public class VtnAdministrador extends javax.swing.JFrame
     private final JLabel lblAvisoTexto = new JLabel();
     private final JButton btnAviso = new JButton();
     private final JLabel lblAvisoAtajo = new JLabel();
-    private boolean avisoSinAlumnos = true; // true: "aún no hay"; false: "sin resultados"
-    private boolean avisoConsulta = false;  // true: aviso de "elige un filtro" (consulta guiada)
+    // qué está mostrando el aviso (decide qué hace su botón)
+    private static final int AVISO_SIN_ALUMNOS = 0, AVISO_SIN_RESULTADOS = 1,
+            AVISO_CARGANDO = 3, AVISO_ERROR = 4;
+    private int modoAviso = AVISO_CARGANDO;
     private final JButton btnAviso2 = new JButton("Nuevo alumno"); // botón secundario del aviso
 
     // guía que ocupa el panel derecho mientras se captura un alumno
     private final JLabel lblGuiaPaso1 = new JLabel();
     private final JLabel lblGuiaPaso2 = new JLabel();
+    private final JLabel lblGuiaPaso3 = new JLabel();
 
     // ficha: muestra los datos del alumno o un aviso si no hay selección
     private final JPanel areaFicha = new JPanel(new java.awt.CardLayout());
@@ -144,9 +167,15 @@ public class VtnAdministrador extends javax.swing.JFrame
     private final JLabel lblFCorreo = new JLabel();
     private final JLabel lblFFecha = new JLabel();
     private final JLabel lblFPromedio = new JLabel();
+    private final JLabel lblFSexo = new JLabel();
+    private final JLabel lblFSemestre = new JLabel();
+    private final JLabel lblFDomicilio = new JLabel();
+    private final JLabel lblFEstatus = new JLabel();
     private final JTextArea txtFMaterias = new JTextArea(4, 20);
     private final JButton btnFEditar = new JButton("Editar");
     private final JButton btnFBaja = new JButton("Dar de baja");
+    private final JPanel accionesFicha = new JPanel();
+    private final JLabel lblFichaGuardada = new JLabel();
 
     public VtnAdministrador(AlumnoController controller)
     {
@@ -154,13 +183,15 @@ public class VtnAdministrador extends javax.swing.JFrame
         setTitle("Administración de alumnos");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setMinimumSize(new Dimension(1100, 620));
-        setSize(1280, 760);
+        // grande, pero sin salirse de la pantalla (descontando la barra de tareas)
+        java.awt.Rectangle pantalla = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        setSize(Math.min(1440, pantalla.width), Math.min(900, pantalla.height));
 
         construirInterfaz();
         pintarInactivos();
         configurarAtajos();
-        cargarCatalogos();
-        recargar(null);
+        mostrarFicha(null);     // sin alumno elegido: Editar y Dar de baja apagados
+        cargarDatosIniciales(); // en otro hilo: la ventana aparece de inmediato
 
         Estilos.estilizarVentana(this); // fondo crema + centrada
         txtBuscar.requestFocusInWindow();
@@ -302,14 +333,21 @@ public class VtnAdministrador extends javax.swing.JFrame
         JPanel centro = new JPanel(new BorderLayout(14, 0));
         centro.setOpaque(false);
         centro.setBorder(BorderFactory.createEmptyBorder(16, 16, 12, 16));
+        centro.add(crearAvisoBase(), BorderLayout.NORTH);
         centro.add(crearTabla(), BorderLayout.CENTER);
         centro.add(crearFicha(), BorderLayout.EAST);
         raiz.add(centro, BorderLayout.CENTER);
 
         lblContador.setFont(TEXTO.deriveFont(13f));
         lblContador.setForeground(Estilos.AZUL_OSCURO);
-        lblContador.setBorder(BorderFactory.createEmptyBorder(0, 16, 10, 16));
-        raiz.add(lblContador, BorderLayout.SOUTH);
+        lblEstado.setFont(TEXTO.deriveFont(Font.BOLD, 13f));
+        lblEstado.setForeground(new Color(0x1D7A3A));
+        JPanel barraEstado = new JPanel(new BorderLayout());
+        barraEstado.setOpaque(false);
+        barraEstado.setBorder(BorderFactory.createEmptyBorder(0, 16, 10, 16));
+        barraEstado.add(lblContador, BorderLayout.WEST);
+        barraEstado.add(lblEstado, BorderLayout.EAST);
+        raiz.add(barraEstado, BorderLayout.SOUTH);
     }
 
     /**
@@ -349,15 +387,36 @@ public class VtnAdministrador extends javax.swing.JFrame
         Estilos.icono(btnRegresar, FontAwesomeSolid.ARROW_LEFT, 18);
 
         btnNuevo.setToolTipText("Registrar un alumno nuevo (Ctrl+N)");
-        btnEditar.setToolTipText("Editar el alumno seleccionado (Enter o doble clic)");
-        btnBaja.setToolTipText("Dar de baja al alumno seleccionado (Supr)");
+        btnEditar.setToolTipText("Editar al alumno elegido en la tabla (también: doble clic o Enter)");
+        btnBaja.setToolTipText("Dar de baja al alumno elegido en la tabla (también: tecla Supr)");
         btnPdf.setToolTipText("Generar PDF con los alumnos que se ven en la tabla");
 
-        btnNuevo.addActionListener(e -> nuevoAlumno());
-        btnEditar.addActionListener(e -> editarSeleccionado());
-        btnBaja.addActionListener(e -> darBajaSeleccionado());
-        btnPdf.addActionListener(e -> generarReportePdf());
-        btnRegresar.addActionListener(e -> regresar());
+        // Los botones NUNCA se apagan: si falta algo (elegir un alumno, que carguen
+        // los datos...), al pulsarlos se explica qué hacer. Si el alta está abierta,
+        // primero se pregunta si salir de ella (solo si hay datos escritos).
+        btnNuevo.addActionListener(e ->
+        {
+            if (formularioActual instanceof PnlAlumno)
+            {
+                formularioActual.enfocar(); // el alta ya está abierta
+            } else
+            {
+                despuesDeSalirDelFormulario(this::nuevoAlumno);
+            }
+        });
+        btnEditar.addActionListener(e ->
+        {
+            if (formularioActual instanceof PnlEdicion)
+            {
+                formularioActual.enfocar(); // ya se está editando
+            } else
+            {
+                despuesDeSalirDelFormulario(this::editarSeleccionado);
+            }
+        });
+        btnBaja.addActionListener(e -> despuesDeSalirDelFormulario(this::darBajaSeleccionado));
+        btnPdf.addActionListener(e -> despuesDeSalirDelFormulario(this::generarReportePdf));
+        btnRegresar.addActionListener(e -> despuesDeSalirDelFormulario(this::regresar));
 
         // grupos: [Nuevo] | [Editar, Dar de baja]  ...  [Reporte PDF, Regresar]
         izq.add(btnNuevo);
@@ -417,7 +476,7 @@ public class VtnAdministrador extends javax.swing.JFrame
         txtBuscar.setFont(TEXTO);
         txtBuscar.setMinimumSize(new Dimension(150, txtBuscar.getPreferredSize().height));
         txtBuscar.setPreferredSize(new Dimension(220, txtBuscar.getPreferredSize().height));
-        txtBuscar.setToolTipText("Escribe un nombre, un No. de control o un correo");
+        txtBuscar.setToolTipText("Escribe un nombre, un No. de control o un correo (Ctrl+F)");
         filtros.add(txtBuscar);
 
         // separador y texto "Filtrar por": la búsqueda queda separada de los filtros
@@ -434,16 +493,16 @@ public class VtnAdministrador extends javax.swing.JFrame
         JLabel lCarrera = etiqueta("Carrera");
         Estilos.icono(lCarrera, FontAwesomeSolid.BOOK, 16);
         filtros.add(lCarrera);
-        Estilos.estilizarCombo(cmbCarrera);
-        cmbCarrera.setPreferredSize(new Dimension(165, cmbCarrera.getPreferredSize().height));
+        FormAlumno.estilizarCombo(cmbCarrera); // letra normal y "Elige…" en gris
+        cmbCarrera.setPreferredSize(new Dimension(180, cmbCarrera.getPreferredSize().height));
         cmbCarrera.setMinimumSize(new Dimension(110, cmbCarrera.getPreferredSize().height));
         filtros.add(cmbCarrera);
 
         JLabel lMateria = etiqueta("Materia");
         Estilos.icono(lMateria, FontAwesomeSolid.GRADUATION_CAP, 16);
         filtros.add(lMateria);
-        Estilos.estilizarCombo(cmbMateria);
-        cmbMateria.setPreferredSize(new Dimension(165, cmbMateria.getPreferredSize().height));
+        FormAlumno.estilizarCombo(cmbMateria); // letra normal y "Elige…" en gris
+        cmbMateria.setPreferredSize(new Dimension(180, cmbMateria.getPreferredSize().height));
         cmbMateria.setMinimumSize(new Dimension(100, cmbMateria.getPreferredSize().height));
         filtros.add(cmbMateria);
 
@@ -454,6 +513,8 @@ public class VtnAdministrador extends javax.swing.JFrame
         Estilos.estilizarSpinner(spMax);
         spMin.setPreferredSize(new Dimension(72, spMin.getPreferredSize().height));
         spMax.setPreferredSize(new Dimension(72, spMax.getPreferredSize().height));
+        spMin.setToolTipText("Promedio mínimo (0 a 10)");
+        spMax.setToolTipText("Promedio máximo (0 a 10)");
         filtros.add(spMin);
         filtros.add(etiqueta("a"));
         filtros.add(spMax);
@@ -472,7 +533,7 @@ public class VtnAdministrador extends javax.swing.JFrame
         btnLimpiar.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
         Estilos.icono(btnLimpiar, FontAwesomeSolid.BROOM, 14);
         btnLimpiar.setMinimumSize(btnLimpiar.getPreferredSize()); // que nunca se corte
-        btnLimpiar.addActionListener(e -> limpiarFiltros());
+        btnLimpiar.addActionListener(e -> despuesDeSalirDelFormulario(this::limpiarFiltros));
         filtros.add(btnLimpiar);
 
         txtBuscar.getDocument().addDocumentListener(new DocumentListener()
@@ -480,25 +541,25 @@ public class VtnAdministrador extends javax.swing.JFrame
             @Override
             public void insertUpdate(DocumentEvent e)
             {
-                aplicarFiltros();
+                filtroCambiado();
             }
 
             @Override
             public void removeUpdate(DocumentEvent e)
             {
-                aplicarFiltros();
+                filtroCambiado();
             }
 
             @Override
             public void changedUpdate(DocumentEvent e)
             {
-                aplicarFiltros();
+                filtroCambiado();
             }
         });
-        cmbCarrera.addActionListener(e -> aplicarFiltros());
-        cmbMateria.addActionListener(e -> aplicarFiltros());
-        spMin.addChangeListener(e -> aplicarFiltros());
-        spMax.addChangeListener(e -> aplicarFiltros());
+        cmbCarrera.addActionListener(e -> filtroCambiado());
+        cmbMateria.addActionListener(e -> filtroCambiado());
+        spMin.addChangeListener(e -> filtroCambiado());
+        spMax.addChangeListener(e -> filtroCambiado());
         return filtros;
     }
 
@@ -522,17 +583,19 @@ public class VtnAdministrador extends javax.swing.JFrame
         tabla.setRowSorter(sorter);
 
         tabla.getColumnModel().getColumn(0).setPreferredWidth(110);
-        tabla.getColumnModel().getColumn(1).setPreferredWidth(280);
-        tabla.getColumnModel().getColumn(2).setPreferredWidth(180);
-        tabla.getColumnModel().getColumn(3).setPreferredWidth(80);
+        tabla.getColumnModel().getColumn(1).setPreferredWidth(250);
+        tabla.getColumnModel().getColumn(2).setPreferredWidth(330);
+        tabla.getColumnModel().getColumn(3).setPreferredWidth(85);
+        tabla.getColumnModel().getColumn(4).setPreferredWidth(90);
 
         // celdas con espacio a los lados y renglones alternados (más fácil seguir una fila)
-        DefaultTableCellRenderer celda = new CeldaTabla(false);
+        DefaultTableCellRenderer celda = new CeldaTabla(CeldaTabla.TEXTO);
         for (int i = 0; i < 3; i++)
         {
             tabla.getColumnModel().getColumn(i).setCellRenderer(celda);
         }
-        tabla.getColumnModel().getColumn(3).setCellRenderer(new CeldaTabla(true));
+        tabla.getColumnModel().getColumn(3).setCellRenderer(new CeldaTabla(CeldaTabla.SEMESTRE));
+        tabla.getColumnModel().getColumn(4).setCellRenderer(new CeldaTabla(CeldaTabla.PROMEDIO));
 
         tabla.getSelectionModel().addListSelectionListener(e ->
                 {
@@ -599,15 +662,19 @@ public class VtnAdministrador extends javax.swing.JFrame
                 BorderFactory.createEmptyBorder(8, 20, 8, 20)));
         btnAviso.addActionListener(e ->
         {
-            if (avisoConsulta)
+            switch (modoAviso)
             {
-                verTodos();
-            } else if (avisoSinAlumnos)
-            {
-                nuevoAlumno();
-            } else
-            {
-                limpiarFiltros();
+                case AVISO_SIN_ALUMNOS:
+                    nuevoAlumno();
+                    break;
+                case AVISO_SIN_RESULTADOS:
+                    limpiarFiltros();
+                    break;
+                case AVISO_ERROR:
+                    cargarDatosIniciales(); // "Reintentar"
+                    break;
+                default:
+                    break;
             }
         });
         Estilos.estilizarBoton(btnAviso2);
@@ -675,15 +742,16 @@ public class VtnAdministrador extends javax.swing.JFrame
         {
             return;
         }
-        avisoSinAlumnos = sinAlumnos;
-        avisoConsulta = false;
+        modoAviso = sinAlumnos ? AVISO_SIN_ALUMNOS : AVISO_SIN_RESULTADOS;
+        btnAviso.setVisible(true);
         btnAviso2.setVisible(false);
         if (sinAlumnos)
         {
             Estilos.icono(lblAvisoIcono, FontAwesomeSolid.USERS, 44);
             lblAvisoTitulo.setText("AÚN NO HAY ALUMNOS REGISTRADOS");
-            lblAvisoTexto.setText("<html><div style='text-align:center;width:340px'>Cuando registres alumnos aparecerán aquí. "
-                    + "Podrás buscarlos, filtrarlos y ver su ficha con un clic.</div></html>");
+            lblAvisoTexto.setText("<html><div style='text-align:center;width:360px'>Cuando registres alumnos aparecerán aquí. "
+                    + "Podrás buscarlos, filtrarlos y ver su ficha con un clic.<br><br>"
+                    + "Empieza con el botón de abajo: te pedirá los datos en 3 pasos.</div></html>");
             btnAviso.setText("Registrar el primer alumno");
             Estilos.icono(btnAviso, FontAwesomeSolid.USER_PLUS, 18);
             lblAvisoAtajo.setText("o presiona Ctrl + N");
@@ -701,57 +769,238 @@ public class VtnAdministrador extends javax.swing.JFrame
     }
 
     /**
-     * Consulta guiada: la lista no aparece hasta elegir un filtro, pero el
-     * usuario puede ver a todos con un clic.
+     * Aviso mientras se lee la base de datos (lo pone el SwingWorker).
      */
-    private void mostrarAvisoBusqueda(int totalAlumnos)
+    private void mostrarCargando(String texto)
     {
         if (modoFormularioActivo)
         {
             return;
         }
-        avisoConsulta = true;
-        avisoSinAlumnos = false;
-        Estilos.icono(lblAvisoIcono, FontAwesomeSolid.SEARCH, 40);
-        lblAvisoTitulo.setText("CONSULTA DE ALUMNOS");
-        lblAvisoTexto.setText("<html><div style='text-align:center;width:360px'>Elige una carrera o una materia, "
-                + "o escribe un nombre en el buscador para ver a los alumnos.</div></html>");
-        btnAviso.setText("Ver todos los alumnos");
-        Estilos.icono(btnAviso, FontAwesomeSolid.LIST, 18);
-        btnAviso2.setVisible(true);
-        lblAvisoAtajo.setText("Hay " + totalAlumnos + (totalAlumnos == 1 ? " alumno registrado" : " alumnos registrados")
-                + "  ·  Ctrl + N para registrar uno nuevo");
+        modoAviso = AVISO_CARGANDO;
+        Estilos.icono(lblAvisoIcono, FontAwesomeSolid.HOURGLASS_HALF, 40);
+        lblAvisoTitulo.setText("CARGANDO...");
+        lblAvisoTexto.setText("<html><div style='text-align:center;width:360px'>" + texto + "</div></html>");
+        btnAviso.setVisible(false);
+        btnAviso2.setVisible(false);
+        lblAvisoAtajo.setText(" ");
         ((java.awt.CardLayout) areaTabla.getLayout()).show(areaTabla, "aviso");
     }
 
     /**
-     * Mientras se captura un alumno, la búsqueda, los filtros, la tabla y los
-     * botones de arriba se bloquean para no perder lo escrito por accidente.
+     * Aviso cuando no se pudo leer la base de datos: dice qué pasó y deja
+     * reintentar con un clic (sin cerrar el programa).
      */
-    private void bloquear(boolean b)
+    private void mostrarErrorCarga(String mensaje)
     {
-        for (JComponent c : new JComponent[]
+        modoAviso = AVISO_ERROR;
+        boolean faltaActualizar = mensaje.contains(exception.MensajesError.ACTUALIZAR_BD);
+        Estilos.icono(lblAvisoIcono, faltaActualizar ? FontAwesomeSolid.DATABASE : FontAwesomeSolid.PLUG, 40);
+        lblAvisoTitulo.setText(faltaActualizar ? "FALTA ACTUALIZAR LA BASE DE DATOS" : "NO SE PUDO CONECTAR");
+        lblAvisoTexto.setText("<html><div style='text-align:center;width:380px'>" + mensaje + "</div></html>");
+        btnAviso.setText("Reintentar");
+        Estilos.icono(btnAviso, FontAwesomeSolid.REDO, 18);
+        btnAviso.setVisible(true);
+        btnAviso2.setVisible(false);
+        lblAvisoAtajo.setText(faltaActualizar
+                ? "Después de ejecutarlo, pulsa Reintentar (no hace falta cerrar el programa)."
+                : "Si el problema sigue, avisa a quien administra la base de datos.");
+        ((java.awt.CardLayout) areaTabla.getLayout()).show(areaTabla, "aviso");
+        lblContador.setText(faltaActualizar ? "La base de datos necesita actualizarse" : "Sin conexión con la base de datos");
+    }
+
+    /**
+     * Mientras se captura un alumno NADA se apaga: si el usuario usa otro botón
+     * o un filtro, se le pregunta si quiere salir del alta (solo si escribió
+     * algo), y luego se hace lo que pidió. Aquí solo se cambia el texto de abajo.
+     */
+    private void bloquear(String mensaje)
+    {
+        if (mensaje != null)
         {
-            btnNuevo, btnEditar, btnBaja, btnPdf, btnRegresar,
-            txtBuscar, cmbCarrera, cmbMateria, spMin, spMax, btnLimpiar, tabla
-        })
-        {
-            c.setEnabled(!b);
-        }
-        if (b)
-        {
-            lblContador.setText("Mientras capturas, la búsqueda y los botones de arriba se bloquean "
-                    + "para no perder lo escrito.");
+            lblContador.setText(mensaje + "  ·  Puedes usar cualquier botón: "
+                    + "si hay algo sin guardar, te preguntaremos antes de salir.");
         }
     }
 
     /**
-     * "Ver todos los alumnos": elige "Todas" en carrera y muestra la lista.
+     * Si el alta está abierta, primero pide salir de ella (pregunta solo si hay
+     * datos escritos) y después hace la acción. Si el usuario decide seguir
+     * capturando, no se hace nada.
      */
-    private void verTodos()
+    private void despuesDeSalirDelFormulario(Runnable accion)
     {
-        cmbCarrera.setSelectedItem(TODAS);
+        if (salirDelFormulario())
+        {
+            accion.run();
+        }
+    }
+
+    /** true si no hay alta/edición abierta o si el usuario aceptó salir de ella. */
+    private boolean salirDelFormulario()
+    {
+        if (!modoFormularioActivo || formularioActual == null)
+        {
+            return true;
+        }
+        if (preguntandoSalida)
+        {
+            return false;
+        }
+        preguntandoSalida = true;
+        try
+        {
+            return formularioActual.pedirCerrar();
+        } finally
+        {
+            preguntandoSalida = false;
+        }
+    }
+
+    /**
+     * Un filtro cambió. Si el alta está abierta, usar la búsqueda o un filtro
+     * significa "quiero ver la lista": se ofrece salir del alta y luego se
+     * filtra. (invokeLater: no se abre una ventanita a media escritura.)
+     */
+    private void filtroCambiado()
+    {
+        if (cargando)
+        {
+            return;
+        }
+        if (modoFormularioActivo)
+        {
+            if (!preguntandoSalida)
+            {
+                javax.swing.SwingUtilities.invokeLater(() ->
+                {
+                    if (modoFormularioActivo)
+                    {
+                        salirDelFormulario(); // al cerrar, mostrarVistaAlumnos() ya aplica los filtros
+                    }
+                });
+            }
+            return;
+        }
+        aplicarFiltros();
+    }
+
+    /**
+     * Antes de editar o dar de baja: el alumno elegido. Si no hay ninguno, se
+     * explica qué hacer (en vez de tener el botón apagado sin decir por qué).
+     */
+    private Alumno alumnoElegido(String accion)
+    {
+        if (!datosDisponibles())
+        {
+            return null;
+        }
+        Alumno a = seleccionado();
+        if (a != null)
+        {
+            return a;
+        }
+        String msg;
+        if (todos.isEmpty())
+        {
+            msg = "Todavía no hay alumnos registrados.\n"
+                    + "Usa el botón «Nuevo alumno» para agregar el primero.";
+        } else if (visibles.isEmpty())
+        {
+            msg = "Ningún alumno coincide con la búsqueda o los filtros.\n"
+                    + "Pulsa «Limpiar» para ver a todos y después elige uno.";
+        } else
+        {
+            msg = "Primero elige al alumno que quieres " + accion + ":\n"
+                    + "haz clic en su renglón de la tabla y vuelve a pulsar el botón.\n\n"
+                    + "Si no lo ves, escribe su nombre o No. de control en «Buscar».";
+        }
+        JOptionPane.showMessageDialog(this, msg, "Elige un alumno", JOptionPane.INFORMATION_MESSAGE);
         tabla.requestFocusInWindow();
+        return null;
+    }
+
+    /**
+     * Antes de abrir el alta o la edición: si a la base le falta la columna o
+     * la tabla nuevas, se avisa ANTES de que el usuario capture todo.
+     */
+    private boolean baseListaParaGuardar(String accion)
+    {
+        String falta = controllerAdministracion.getFaltaEnBase();
+        if (falta == null)
+        {
+            return true;
+        }
+        JOptionPane.showMessageDialog(this, "Para " + accion + " primero hay que actualizar la base de datos:\n"
+                + "le falta " + falta + ".\n\n"
+                + "1. Abre la conexión de Aiven (NetBeans > Services) y ejecuta\n"
+                + "    sql/Complemento_BD_existente.sql  (no borra nada).\n"
+                + "2. Pulsa «Ya lo ejecuté: revisar de nuevo» en la franja amarilla.",
+                "Falta actualizar la base de datos", JOptionPane.WARNING_MESSAGE);
+        return false;
+    }
+
+    /**
+     * ¿Ya se leyó la base de datos? Si todavía carga o no hubo conexión, lo
+     * explica y devuelve false.
+     */
+    private boolean datosDisponibles()
+    {
+        if (datosListos)
+        {
+            return true;
+        }
+        JOptionPane.showMessageDialog(this, modoAviso == AVISO_ERROR
+                ? "Todavía no se pudo leer la base de datos, así que esto no se puede hacer aún.\n"
+                + "Lee el aviso del centro de la pantalla y pulsa «Reintentar»."
+                : "Un momento: se están cargando los datos de la base. Intenta de nuevo en unos segundos.",
+                "Espera un momento", JOptionPane.INFORMATION_MESSAGE);
+        return false;
+    }
+
+    /**
+     * Franja ámbar arriba de la tabla. Solo aparece si la base de Aiven aún no
+     * tiene lo que pide el formulario (fecha de nacimiento / materias). Los
+     * alumnos se ven igual; la franja dice qué ejecutar y deja revisar de nuevo.
+     */
+    private JPanel crearAvisoBase()
+    {
+        pnlAvisoBase.setBackground(new Color(0xFFF4DB));
+        pnlAvisoBase.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createEmptyBorder(0, 0, 12, 0),
+                        BorderFactory.createLineBorder(new Color(0xC27C0E), 2)),
+                BorderFactory.createEmptyBorder(8, 12, 8, 12)));
+        lblAvisoBase.setFont(TEXTO.deriveFont(14f));
+        lblAvisoBase.setForeground(new Color(0xC27C0E));          // el ícono toma este color
+        Estilos.icono(lblAvisoBase, FontAwesomeSolid.EXCLAMATION_TRIANGLE, 18);
+        lblAvisoBase.setForeground(new Color(0x5C3A00));          // y el texto, café oscuro (se lee mejor)
+        lblAvisoBase.setIconTextGap(10);
+        JButton revisar = new JButton("Ya lo ejecuté: revisar de nuevo");
+        Estilos.estilizarBoton(revisar);
+        compactar(revisar, 16);
+        Estilos.icono(revisar, FontAwesomeSolid.REDO, 14);
+        revisar.addActionListener(e -> despuesDeSalirDelFormulario(this::cargarDatosIniciales));
+        JPanel der = new JPanel(new GridBagLayout());
+        der.setOpaque(false);
+        der.add(revisar);
+        pnlAvisoBase.add(lblAvisoBase, BorderLayout.CENTER);
+        pnlAvisoBase.add(der, BorderLayout.EAST);
+        pnlAvisoBase.setVisible(false);
+        return pnlAvisoBase;
+    }
+
+    /** Muestra u oculta la franja según lo que encontró el DAO en la última lectura. */
+    private void actualizarAvisoBase()
+    {
+        String falta = controllerAdministracion.getFaltaEnBase();
+        pnlAvisoBase.setVisible(falta != null);
+        if (falta != null)
+        {
+            lblAvisoBase.setText("<html><b>Tus alumnos se ven, pero a la base le falta " + falta + ".</b><br>"
+                    + "Para <b>registrar o editar</b> alumnos, ejecuta en Aiven "
+                    + "<b>sql/Complemento_BD_existente.sql</b> (no borra nada).</html>");
+        }
     }
 
     /**
@@ -761,16 +1010,16 @@ public class VtnAdministrador extends javax.swing.JFrame
     {
         JPanel tarjeta = new JPanel(new BorderLayout());
         Estilos.estilizarPanelConSombra(tarjeta);
-        tarjeta.setPreferredSize(new Dimension(350, 0));
+        tarjeta.setPreferredSize(new Dimension(380, 0));
         JPanel ficha = new PanelAjustable(new GridBagLayout());
         ficha.setOpaque(false);
-        ficha.setBorder(BorderFactory.createEmptyBorder(18, 22, 4, 22));
+        ficha.setBorder(BorderFactory.createEmptyBorder(16, 20, 4, 20));
 
         lblFNombre.setFont(Estilos.fuente(Font.PLAIN, 30));
         lblFNombre.setForeground(Estilos.NEGRO);
         lblFControl.setFont(TEXTO.deriveFont(14f));
         lblFControl.setForeground(Estilos.GRIS_TEXTO);
-        lblFPromedio.setFont(Estilos.fuente(Font.PLAIN, 44));
+        lblFPromedio.setFont(Estilos.fuente(Font.PLAIN, 40));
         lblFPromedio.setForeground(Estilos.AZUL);
 
         txtFMaterias.setFont(TEXTO);
@@ -787,58 +1036,96 @@ public class VtnAdministrador extends javax.swing.JFrame
         g.fill = GridBagConstraints.HORIZONTAL;
         g.weightx = 1;
 
-        g.gridy = 0;
-        g.insets = new Insets(0, 0, 2, 0);
-        ficha.add(lblFNombre, g);
-        g.gridy = 1;
-        g.insets = new Insets(0, 0, 10, 0);
-        ficha.add(lblFControl, g);
+        // No. de control y, abajo, el estatus como etiqueta de color
+        lblFEstatus.setOpaque(true);
+        lblFEstatus.setFont(Estilos.fuente(Font.PLAIN, 14));
+        JPanel control = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        control.setOpaque(false);
+        control.add(lblFEstatus);
+        JPanel identidad = new JPanel(new java.awt.GridLayout(0, 1, 0, 2));
+        identidad.setOpaque(false);
+        identidad.add(lblFControl);
+        identidad.add(control);
+        JPanel izquierda = new JPanel(new BorderLayout(0, 4));
+        izquierda.setOpaque(false);
+        izquierda.add(lblFNombre, BorderLayout.CENTER);
+        izquierda.add(identidad, BorderLayout.SOUTH);
 
-        // promedio destacado (se agrega al final de la ficha)
-        JPanel prom = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        prom.setOpaque(false);
-        prom.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(0xE3EEEE)),
-                BorderFactory.createEmptyBorder(6, 0, 0, 0)));
-        prom.add(lblFPromedio);
-        JLabel lProm = new JLabel("PROMEDIO");
-        lProm.setFont(Estilos.fuente(Font.PLAIN, 16));
-        lProm.setForeground(Estilos.GRIS_TEXTO);
-        prom.add(lProm);
+        // promedio destacado en un recuadro (lo primero que se busca de un alumno)
+        JPanel promBox = new JPanel(new BorderLayout());
+        promBox.setBackground(Estilos.HOVER_SUAVE);
+        promBox.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Estilos.AZUL_SUAVE, 1),
+                BorderFactory.createEmptyBorder(4, 10, 6, 10)));
+        lblFPromedio.setHorizontalAlignment(SwingConstants.CENTER);
+        JLabel lProm = new JLabel("PROMEDIO", SwingConstants.CENTER);
+        lProm.setFont(Estilos.fuente(Font.PLAIN, 14));
+        lProm.setForeground(Estilos.GRIS_TEXTO.darker());
+        promBox.add(lblFPromedio, BorderLayout.CENTER);
+        promBox.add(lProm, BorderLayout.SOUTH);
+        JPanel promArriba = new JPanel(new BorderLayout());
+        promArriba.setOpaque(false);
+        promArriba.add(promBox, BorderLayout.NORTH);
+
+        JPanel cabecera = new JPanel(new BorderLayout(12, 0));
+        cabecera.setOpaque(false);
+        cabecera.add(izquierda, BorderLayout.CENTER);
+        cabecera.add(promArriba, BorderLayout.EAST);
+        cabecera.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(0xE3EEEE)),
+                BorderFactory.createEmptyBorder(0, 0, 10, 0)));
+        g.gridy = 0;
+        g.insets = new Insets(0, 0, 10, 0);
+        ficha.add(cabecera, g);
+
         // cada dato con su título arriba y el valor abajo (menos amontonado)
-        g.insets = new Insets(4, 0, 10, 0);
+        g.insets = new Insets(0, 0, 8, 0);
         g.gridy = 2;
         ficha.add(dato("Carrera", FontAwesomeSolid.BOOK, lblFCarrera), g);
-        g.insets = new Insets(0, 0, 10, 0);
+        // semestre y sexo son cortos: van juntos en una fila
+        JPanel dosColumnas = new JPanel(new java.awt.GridLayout(1, 2, 12, 0));
+        dosColumnas.setOpaque(false);
+        dosColumnas.add(dato("Semestre", FontAwesomeSolid.LAYER_GROUP, lblFSemestre));
+        dosColumnas.add(dato("Sexo", FontAwesomeSolid.VENUS_MARS, lblFSexo));
+        g.insets = new Insets(0, 0, 8, 0);
         g.gridy = 3;
-        ficha.add(dato("Correo", FontAwesomeSolid.ENVELOPE, lblFCorreo), g);
+        ficha.add(dosColumnas, g);
         g.gridy = 4;
-        ficha.add(dato("Nacimiento", FontAwesomeSolid.CALENDAR_ALT, lblFFecha), g);
+        ficha.add(dato("Correo", FontAwesomeSolid.ENVELOPE, lblFCorreo), g);
         g.gridy = 5;
+        ficha.add(dato("Nacimiento", FontAwesomeSolid.CALENDAR_ALT, lblFFecha), g);
+        g.gridy = 6;
+        ficha.add(dato("Domicilio", FontAwesomeSolid.MAP_MARKER_ALT, lblFDomicilio), g);
+        g.gridy = 7;
         ficha.add(dato("Materias", FontAwesomeSolid.GRADUATION_CAP, txtFMaterias), g);
 
-        // el promedio va al final: primero se leen los datos y luego el resultado
-        g.gridy = 6;
-        g.insets = new Insets(4, 0, 0, 0);
-        ficha.add(prom, g);
         // relleno: deja los datos arriba
-        g.gridy = 7;
+        g.gridy = 9;
         g.weighty = 1;
         ficha.add(javax.swing.Box.createVerticalGlue(), g);
 
-        JPanel acciones = new JPanel(new java.awt.GridLayout(1, 2, 10, 0));
+        JPanel acciones = accionesFicha;
+        acciones.setLayout(new java.awt.GridLayout(1, 2, 10, 0));
         acciones.setOpaque(false);
         Estilos.estilizarBotonPrincipal(btnFEditar);
         Estilos.estilizarBoton(btnFBaja);
-        compactar(btnFEditar, 19);
-        compactar(btnFBaja, 19);
+        compactar(btnFEditar, 18);
+        compactar(btnFBaja, 18);
+        for (JButton b : new JButton[]
+        {
+            btnFEditar, btnFBaja
+        })
+        {
+            b.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(Estilos.NEGRO, 2), BorderFactory.createEmptyBorder(5, 8, 5, 8)));
+        }
         Estilos.icono(btnFEditar, FontAwesomeSolid.PENCIL_ALT, 16);
         Estilos.icono(btnFBaja, FontAwesomeSolid.TRASH, 16);
         btnFEditar.addActionListener(e -> editarSeleccionado());
         btnFBaja.addActionListener(e -> darBajaSeleccionado());
         acciones.add(btnFEditar);
         acciones.add(btnFBaja);
-        acciones.setBorder(BorderFactory.createEmptyBorder(10, 22, 20, 22));
+        acciones.setBorder(BorderFactory.createEmptyBorder(10, 20, 18, 20));
 
         // si la ventana es chica, los datos se desplazan y los botones siguen a la vista
         JScrollPane scrollFicha = new JScrollPane(ficha,
@@ -852,6 +1139,18 @@ public class VtnAdministrador extends javax.swing.JFrame
         conBotones.add(scrollFicha, BorderLayout.CENTER);
         conBotones.add(acciones, BorderLayout.SOUTH);
 
+        // durante la edición: franja arriba de la ficha que explica para qué está ahí
+        lblFichaGuardada.setOpaque(true);
+        lblFichaGuardada.setBackground(Estilos.AZUL_SUAVE);
+        lblFichaGuardada.setForeground(Estilos.AZUL_OSCURO);
+        lblFichaGuardada.setFont(TEXTO.deriveFont(13f));
+        lblFichaGuardada.setText("<html><b>ASÍ ESTÁ GUARDADO</b><br>Compáralo con lo que estás editando.</html>");
+        Estilos.icono(lblFichaGuardada, FontAwesomeSolid.DATABASE, 16);
+        lblFichaGuardada.setIconTextGap(10);
+        lblFichaGuardada.setBorder(BorderFactory.createEmptyBorder(8, 16, 8, 12));
+        lblFichaGuardada.setVisible(false);
+        conBotones.add(lblFichaGuardada, BorderLayout.NORTH);
+
         // aviso cuando no hay alumno seleccionado
         JPanel vacia = new JPanel(new GridBagLayout());
         vacia.setOpaque(false);
@@ -861,8 +1160,9 @@ public class VtnAdministrador extends javax.swing.JFrame
         JLabel titulo = new JLabel("FICHA DEL ALUMNO");
         titulo.setFont(Estilos.fuente(Font.PLAIN, 24));
         titulo.setForeground(Estilos.GRIS_TEXTO);
-        JLabel texto = new JLabel("<html><div style='text-align:center;width:230px'>"
-                + "Aquí verás los datos del alumno que selecciones en la tabla.</div></html>");
+        JLabel texto = new JLabel("<html><div style='text-align:center;width:250px'>"
+                + "Haz clic en un alumno de la tabla para ver aquí sus datos. "
+                + "Después podrás <b>editarlo</b> o <b>darlo de baja</b>.</div></html>");
         texto.setFont(TEXTO.deriveFont(14f));
         texto.setForeground(Estilos.GRIS_TEXTO);
         GridBagConstraints v = new GridBagConstraints();
@@ -900,14 +1200,15 @@ public class VtnAdministrador extends javax.swing.JFrame
         titulo.setIconTextGap(8);
         for (JLabel l : new JLabel[]
         {
-            lblGuiaPaso1, lblGuiaPaso2
+            lblGuiaPaso1, lblGuiaPaso2, lblGuiaPaso3
         })
         {
             l.setOpaque(true);
             l.setFont(TEXTO.deriveFont(13f));
             l.setVerticalAlignment(SwingConstants.TOP);
         }
-        JLabel teclas = new JLabel("<html>Enter = Siguiente / Guardar<br>Esc = salir sin guardar</html>");
+        JLabel teclas = new JLabel("<html><b>Atajos</b><br>Enter = Siguiente / Guardar<br>"
+                + "Esc = salir sin guardar<br>Tab = pasar al siguiente campo</html>");
         teclas.setFont(TEXTO.deriveFont(13f));
         teclas.setForeground(Estilos.GRIS_TEXTO);
         teclas.setBorder(BorderFactory.createCompoundBorder(
@@ -928,9 +1229,11 @@ public class VtnAdministrador extends javax.swing.JFrame
         g.gridy = 2;
         guia.add(lblGuiaPaso2, g);
         g.gridy = 3;
+        guia.add(lblGuiaPaso3, g);
+        g.gridy = 4;
         g.weighty = 1;
         guia.add(javax.swing.Box.createVerticalGlue(), g);
-        g.gridy = 4;
+        g.gridy = 5;
         g.weighty = 0;
         guia.add(teclas, g);
         return guia;
@@ -941,9 +1244,12 @@ public class VtnAdministrador extends javax.swing.JFrame
      */
     private void actualizarGuia(int paso)
     {
-        pasoGuia(lblGuiaPaso1, "1", "DATOS PERSONALES", "Nombre, apellidos y fecha de nacimiento.", paso == 1, paso == 2);
-        pasoGuia(lblGuiaPaso2, "2", "DATOS ACADÉMICOS", "No. de control, promedio, carrera, correo y materias.",
-                paso == 2, false);
+        pasoGuia(lblGuiaPaso1, "1", "DATOS PERSONALES",
+                "Nombre, apellidos, fecha de nacimiento, sexo y correo.", paso == 1, paso > 1);
+        pasoGuia(lblGuiaPaso2, "2", "DOMICILIO",
+                "Calle con número y código postal.", paso == 2, paso > 2);
+        pasoGuia(lblGuiaPaso3, "3", "DATOS ACADÉMICOS",
+                "Carrera, semestre, promedio y materias. El No. de control se asigna solo.", paso == 3, false);
     }
 
     private void pasoGuia(JLabel l, String n, String titulo, String desc, boolean actual, boolean hecho)
@@ -1011,33 +1317,113 @@ public class VtnAdministrador extends javax.swing.JFrame
     // ==================================================================
     // DATOS
     // ==================================================================
-    private void cargarCatalogos()
+    /**
+     * Lee catálogos y alumnos de la base de datos EN OTRO HILO (SwingWorker).
+     * Mientras tanto se ve "Cargando..." y la ventana no se congela. Si falla,
+     * se muestra el motivo y un botón "Reintentar".
+     */
+    private void cargarDatosIniciales()
     {
-        try
-        {
-            List<ItemCatalogo> lista = catalogo.obtenerCarreras();
-            // el primer elemento es el texto "Seleccione una carrera"
-            carreras = new ArrayList<>(lista.subList(Math.min(1, lista.size()), lista.size()));
-        } catch (AppException e)
-        {
-            log.error("Error al cargar las carreras", e);
-            error("No se pudieron cargar las carreras", e.getMessage());
-        }
-        try
-        {
-            for (ItemCatalogo m : catalogo.obtenerMaterias())
-            {
-                materiasCatalogo.add(m);
-            }
-        } catch (AppException e)
-        {
-            log.error("Error al cargar las materias", e);
-            error("No se pudieron cargar las materias", e.getMessage());
-        }
+        datosListos = false;
+        bloquearMientrasCarga(true);
+        mostrarCargando("Leyendo carreras, materias y alumnos de la base de datos...");
+        lblContador.setText("Conectando con la base de datos...");
 
+        SwingWorker<Object[], Void> worker = new SwingWorker<>()
+        {
+            @Override
+            protected Object[] doInBackground() throws AppException
+            {
+                log.debug("doInBackground corre en el hilo: {}", Thread.currentThread().getName());
+                List<ItemCatalogo> listaCarreras = catalogo.obtenerCarreras();
+                // el primer elemento es el texto "Seleccione una carrera"
+                listaCarreras = new ArrayList<>(listaCarreras.subList(Math.min(1, listaCarreras.size()),
+                        listaCarreras.size()));
+                return new Object[]
+                {
+                    listaCarreras, catalogo.obtenerMaterias(), catalogo.obtenerSexos(),
+                    controllerAdministracion.consultarAlumnos()
+                };
+            }
+
+            @Override
+            @SuppressWarnings("unchecked")
+            protected void done()
+            {
+                log.debug("done corre en el hilo: {}", Thread.currentThread().getName());
+                try
+                {
+                    Object[] r = get();
+                    carreras = (List<ItemCatalogo>) r[0];
+                    materiasCatalogo = (List<ItemCatalogo>) r[1];
+                    sexos = (List<Sexo>) r[2];
+                    todos = (List<Alumno>) r[3];
+                    actualizarAvisoBase();
+                    datosListos = true;
+                    llenarComboCarreras();
+                    bloquearMientrasCarga(false);
+                    actualizarComboMaterias();
+                    aplicarFiltros();
+                    txtBuscar.requestFocusInWindow();
+                } catch (InterruptedException e)
+                {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException e)
+                {
+                    log.error("Error al cargar los datos", e);
+                    bloquearMientrasCarga(false);
+                    mostrarErrorCarga(mensajeDe(e));
+                }
+            }
+        };
+        worker.execute();
+    }
+
+    /**
+     * Vuelve a leer los alumnos (en otro hilo) y deja seleccionado el alumno
+     * indicado (o ninguno). Se usa después de dar de alta, editar o dar de baja.
+     */
+    private void recargar(String noControlSeleccionar)
+    {
+        lblContador.setText("Actualizando la lista...");
+        SwingWorker<List<Alumno>, Void> worker = new SwingWorker<>()
+        {
+            @Override
+            protected List<Alumno> doInBackground() throws AppException
+            {
+                return controllerAdministracion.consultarAlumnos();
+            }
+
+            @Override
+            protected void done()
+            {
+                try
+                {
+                    todos = get();
+                    actualizarAvisoBase();
+                    actualizarComboMaterias();
+                    aplicarFiltros();
+                    if (noControlSeleccionar != null && !modoFormularioActivo)
+                    {
+                        mostrarAlumno(noControlSeleccionar);
+                    }
+                } catch (InterruptedException e)
+                {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException e)
+                {
+                    log.error("Error al recargar alumnos", e);
+                    error("No se pudo actualizar la lista", mensajeDe(e));
+                }
+            }
+        };
+        worker.execute();
+    }
+
+    private void llenarComboCarreras()
+    {
         cargando = true;
         DefaultComboBoxModel<String> mCarreras = new DefaultComboBoxModel<>();
-        mCarreras.addElement(SELECCIONAR_CARRERA);
         mCarreras.addElement(TODAS);
         for (ItemCatalogo c : carreras)
         {
@@ -1047,11 +1433,8 @@ public class VtnAdministrador extends javax.swing.JFrame
         cargando = false;
     }
 
-    /**
-     * Vuelve a leer los alumnos del controlador y deja seleccionado el alumno
-     * indicado (o ninguno).
-     */
-    private void recargar(String noControlSeleccionar)
+    /** Materias del catálogo + las que tengan los alumnos (por si alguna se desactivó). */
+    private void actualizarComboMaterias()
     {
         cargando = true;
         Object materiaPrevia = cmbMateria.getSelectedItem();
@@ -1060,12 +1443,11 @@ public class VtnAdministrador extends javax.swing.JFrame
         {
             materias.add(m.getNombre());
         }
-        for (Alumno a : controllerAdministracion.consultarAlumno())
+        for (Alumno a : todos)
         {
             materias.addAll(nombresMaterias(a.getMaterias()));
         }
         DefaultComboBoxModel<String> mMaterias = new DefaultComboBoxModel<>();
-        mMaterias.addElement(SELECCIONAR_MATERIA);
         mMaterias.addElement(TODAS);
         for (String m : materias)
         {
@@ -1077,20 +1459,32 @@ public class VtnAdministrador extends javax.swing.JFrame
             cmbMateria.setSelectedItem(materiaPrevia);
         } else
         {
-            cmbMateria.setSelectedItem(SELECCIONAR_MATERIA);
+            cmbMateria.setSelectedItem(TODAS);
         }
         cargando = false;
+    }
 
-        aplicarFiltros();
-        if (noControlSeleccionar != null)
-        {
-            seleccionarPorNoControl(noControlSeleccionar);
-        }
+    /**
+     * Mientras se lee la base solo se pone el cursor de espera. Los botones
+     * siguen activos: si se pulsan antes de tiempo, explican que hay que
+     * esperar (ver datosDisponibles()).
+     */
+    private void bloquearMientrasCarga(boolean b)
+    {
+        setCursor(b ? java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR) : null);
+    }
+
+    /** Mensaje entendible de un error que ocurrió dentro de un SwingWorker. */
+    private static String mensajeDe(ExecutionException e)
+    {
+        Throwable causa = e.getCause();
+        return (causa instanceof AppException) ? causa.getMessage()
+                : "Ocurrió un error inesperado. Intenta de nuevo.";
     }
 
     private void aplicarFiltros()
     {
-        if (cargando)
+        if (cargando || !datosListos)
         {
             return;
         }
@@ -1107,22 +1501,9 @@ public class VtnAdministrador extends javax.swing.JFrame
         String carrera = String.valueOf(cmbCarrera.getSelectedItem());
         String materia = String.valueOf(cmbMateria.getSelectedItem());
 
-        boolean hayTexto = !texto.isEmpty();
-        boolean hayCarrera = !SELECCIONAR_CARRERA.equals(carrera) && !carrera.isEmpty() && !"null".equals(carrera);
-        boolean hayMateria = !SELECCIONAR_MATERIA.equals(materia) && !materia.isEmpty() && !"null".equals(materia);
-        boolean tieneFiltro = hayTexto || hayCarrera || hayMateria;
-
-        int totalAlumnos = controllerAdministracion.consultarAlumno().size();
-        if (!tieneFiltro && totalAlumnos > 0)
-        {
-            visibles.clear();
-            modelo.setRowCount(0);
-            mostrarFicha(null);
-            mostrarAvisoBusqueda(totalAlumnos);
-            lblContador.setText("Elige un filtro o pulsa «Ver todos los alumnos»");
-            btnPdf.setEnabled(false);
-            return;
-        }
+        // "Todas" (o nada elegido) = sin filtro: al abrir se ve la lista completa
+        boolean hayCarrera = !TODAS.equals(carrera) && !carrera.isEmpty() && !"null".equals(carrera);
+        boolean hayMateria = !TODAS.equals(materia) && !materia.isEmpty() && !"null".equals(materia);
 
         double min = ((Number) spMin.getValue()).doubleValue();
         double max = ((Number) spMax.getValue()).doubleValue();
@@ -1133,7 +1514,6 @@ public class VtnAdministrador extends javax.swing.JFrame
             max = t;
         }
 
-        List<Alumno> todos = controllerAdministracion.consultarAlumno();
         visibles.clear();
         modelo.setRowCount(0);
         for (Alumno a : todos)
@@ -1142,11 +1522,9 @@ public class VtnAdministrador extends javax.swing.JFrame
                     || texto(a.getNombre()).toLowerCase().contains(texto)
                     || texto(a.getNo_control()).toLowerCase().contains(texto)
                     || texto(a.getCorreo()).toLowerCase().contains(texto);
-            boolean coincideCarrera = TODAS.equals(carrera)
-                    || (!hayCarrera)
+            boolean coincideCarrera = !hayCarrera
                     || texto(a.getCarerra()).equalsIgnoreCase(carrera);
-            boolean coincideMateria = TODAS.equals(materia)
-                    || (!hayMateria)
+            boolean coincideMateria = !hayMateria
                     || nombresMaterias(a.getMaterias()).contains(materia);
             boolean enRango = a.getPromedio() >= min && a.getPromedio() <= max;
 
@@ -1155,7 +1533,7 @@ public class VtnAdministrador extends javax.swing.JFrame
                 visibles.add(a);
                 modelo.addRow(new Object[]
                 {
-                    a.getNo_control(), a.getNombre(), texto(a.getCarerra()), a.getPromedio()
+                    a.getNo_control(), a.getNombre(), texto(a.getCarerra()), a.getSemestre(), a.getPromedio()
                 });
             }
         }
@@ -1183,16 +1561,6 @@ public class VtnAdministrador extends javax.swing.JFrame
         {
             ((java.awt.CardLayout) areaTabla.getLayout()).show(areaTabla, "tabla");
         }
-        // sin alumnos no tiene caso filtrar ni sacar PDF
-        for (JComponent c : new JComponent[]
-        {
-            txtBuscar, cmbCarrera, cmbMateria, spMin, spMax, btnLimpiar
-        })
-        {
-            c.setEnabled(!todos.isEmpty());
-        }
-        btnPdf.setEnabled(!visibles.isEmpty());
-
         lblContador.setText(todos.isEmpty()
                 ? "0 alumnos registrados"
                 : "Mostrando " + visibles.size() + " de " + todos.size() + " alumnos"
@@ -1206,7 +1574,7 @@ public class VtnAdministrador extends javax.swing.JFrame
         cmbCarrera.setSelectedIndex(0);
         cmbMateria.setSelectedIndex(0);
         spMin.setValue(0.0);
-        spMax.setValue(100.0);
+        spMax.setValue(10.0);
         cargando = false;
         aplicarFiltros();
         txtBuscar.requestFocusInWindow();
@@ -1244,10 +1612,6 @@ public class VtnAdministrador extends javax.swing.JFrame
     private void mostrarFicha(Alumno a)
     {
         boolean hay = a != null;
-        btnEditar.setEnabled(hay);
-        btnBaja.setEnabled(hay);
-        btnFEditar.setEnabled(hay);
-        btnFBaja.setEnabled(hay);
 
         java.awt.CardLayout cl = (java.awt.CardLayout) areaFicha.getLayout();
         if (!hay)
@@ -1263,8 +1627,22 @@ public class VtnAdministrador extends javax.swing.JFrame
         lblFCarrera.setText("<html>" + texto(a.getCarerra()) + "</html>");
         lblFCorreo.setText(texto(a.getCorreo()));
         lblFCorreo.setToolTipText(texto(a.getCorreo()));
-        lblFFecha.setText(a.getFechaNaciomiento() == null ? "-" : FORMATO_FECHA.format(a.getFechaNaciomiento()));
-        lblFPromedio.setText(String.format(Locale.US, "%.1f", a.getPromedio()));
+        lblFFecha.setText(a.getFechaNaciomiento() == null ? "Sin registrar (usa Editar para agregarla)"
+                : FORMATO_FECHA.format(a.getFechaNaciomiento()) + "   (" + edad(a.getFechaNaciomiento()) + " años)");
+        lblFSexo.setText(a.getSexo() == null ? "-" : texto(a.getSexo()));
+        lblFSemestre.setText(a.getSemestre() > 0 ? a.getSemestre() + "° semestre" : "Sin registrar");
+        lblFDomicilio.setText(a.getDomicilio() == null ? "Sin domicilio registrado"
+                : "<html>" + texto(a.getDomicilio().getCalle()) + "<br>C.P. "
+                + texto(a.getDomicilio().getCodigoPostal()) + "</html>");
+        String estatus = texto(a.getEstatus()).isEmpty() ? "ACTIVO" : texto(a.getEstatus());
+        boolean activo = "ACTIVO".equalsIgnoreCase(estatus);
+        lblFEstatus.setText(" " + estatus + " ");
+        lblFEstatus.setBackground(activo ? new Color(0xE3F4EA) : Estilos.AZUL_SUAVE);
+        lblFEstatus.setForeground(activo ? new Color(0x14532D) : Estilos.AZUL_OSCURO);
+        lblFEstatus.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(activo ? new Color(0x1D7A3A) : Estilos.AZUL, 1),
+                BorderFactory.createEmptyBorder(1, 4, 1, 4)));
+        lblFPromedio.setText(FormAlumno.formatoPromedio(a.getPromedio()));
         List<String> ms = nombresMaterias(a.getMaterias());
         txtFMaterias.setText(ms.isEmpty() ? "Sin materias asignadas" : String.join("\n", ms));
         txtFMaterias.setCaretPosition(0);
@@ -1277,111 +1655,241 @@ public class VtnAdministrador extends javax.swing.JFrame
     {
         if (modoFormularioActivo)
         {
-            return; // ya está abierto: no se reinicia ni se pierde lo capturado
+            formularioActual.enfocar(); // ya hay un formulario abierto: solo se lleva el cursor ahí
+            return;
         }
-        modoFormularioActivo = true;
+        if (!datosDisponibles()) // explica que falta cargar / reintentar
+        {
+            return;
+        }
+        if (!baseListaParaGuardar("registrar alumnos"))
+        {
+            return;
+        }
+        alumnoAMostrar = null;
         PnlAlumno pnl = new PnlAlumno(
                 controllerAdministracion,
                 carreras,
                 materiasCatalogo,
-                null,
+                sexos,
                 guardado ->
                 {
                     if (guardado != null)
                     {
-                        // Sincroniza datos internos sin salir del formulario
+                        // entra a la lista de inmediato (así se puede mostrar en cuanto se cierre el
+                        // formulario) y además se relee la base en otro hilo para quedar al día
+                        alumnoAMostrar = guardado.getNo_control();
+                        avisoAlCerrar = "Alumno registrado con No. de control " + guardado.getNo_control();
+                        todos.add(guardado);
                         recargar(null);
                     } else
                     {
-                        // Clic en Cancelar o tecla Esc: regresa a la vista de alumnos
+                        // Cancelar / Cerrar o tecla Esc: regresa a la vista de alumnos
                         mostrarVistaAlumnos();
                     }
                 }
         );
 
+        abrirFormulario(pnl);
+        // el panel derecho muestra la guía de pasos en lugar de la ficha vacía
+        pnl.setAlCambiarPaso(this::actualizarGuia);
+        ((java.awt.CardLayout) areaFicha.getLayout()).show(areaFicha, "guia");
+        bloquear("Capturando un alumno nuevo");
+        pnl.enfocar();
+    }
+
+    /** Pone el formulario (alta o edición) en el lugar de la tabla. */
+    private void abrirFormulario(JPanel pnl)
+    {
+        modoFormularioActivo = true;
+        formularioActual = (FormularioIncrustado) pnl;
         pnlContenedorFormulario.removeAll();
         pnlContenedorFormulario.add(pnl, BorderLayout.CENTER);
         pnlContenedorFormulario.revalidate();
         pnlContenedorFormulario.repaint();
-
         ((java.awt.CardLayout) areaTabla.getLayout()).show(areaTabla, "formulario");
-        // el panel derecho muestra la guía de pasos en lugar de la ficha vacía
-        pnl.setAlCambiarPaso(this::actualizarGuia);
-        ((java.awt.CardLayout) areaFicha.getLayout()).show(areaFicha, "guia");
-        bloquear(true);
-        pnl.enfocar();
     }
 
     private void mostrarVistaAlumnos()
     {
         modoFormularioActivo = false;
-        bloquear(false);
+        formularioActual = null;
+        bloquear(null);
         pnlContenedorFormulario.removeAll();
         pnlContenedorFormulario.revalidate();
         pnlContenedorFormulario.repaint();
+        // la ficha vuelve a su modo normal (con Editar / Dar de baja)
+        lblFichaGuardada.setVisible(false);
+        accionesFicha.setVisible(true);
         aplicarFiltros();
+        if (alumnoAMostrar != null)
+        {
+            // al cerrar se ve (y queda seleccionado) el alumno que se registró o editó
+            mostrarAlumno(alumnoAMostrar);
+            if (avisoAlCerrar != null)
+            {
+                avisar(avisoAlCerrar);
+            }
+        }
+        alumnoAMostrar = null;
+        avisoAlCerrar = null;
+    }
+
+    /**
+     * Selecciona al alumno en la tabla; si los filtros lo esconden, primero
+     * los quita para que el usuario lo vea.
+     */
+    private void mostrarAlumno(String noControl)
+    {
+        seleccionarPorNoControl(noControl);
+        if (seleccionado() == null)
+        {
+            cargando = true;
+            txtBuscar.setText("");
+            cmbMateria.setSelectedIndex(0);
+            spMin.setValue(0.0);
+            spMax.setValue(10.0);
+            cmbCarrera.setSelectedItem(TODAS);
+            cargando = false;
+            aplicarFiltros();
+            seleccionarPorNoControl(noControl);
+        }
+        tabla.requestFocusInWindow();
     }
 
     private void editarSeleccionado()
     {
-        Alumno a = seleccionado();
-        if (a == null)
+        if (modoFormularioActivo)
         {
             return;
         }
-        DlgAlumno dlg = new DlgAlumno(this, controllerAdministracion, carreras, materiasCatalogo, a);
-        dlg.setVisible(true);
-        if (dlg.getResultado() != null)
+        Alumno a = alumnoElegido("editar");
+        if (a == null || !baseListaParaGuardar("editar alumnos"))
         {
-            recargar(a.getNo_control());
+            return;
         }
+        alumnoAMostrar = a.getNo_control(); // al cerrar (guarde o no) vuelve a quedar seleccionado
+        avisoAlCerrar = null;
+        PnlEdicion pnl = new PnlEdicion(controllerAdministracion, carreras, materiasCatalogo, sexos, a,
+                guardado ->
+                {
+                    if (guardado != null)
+                    {
+                        // se reemplaza en la lista de inmediato y se relee la base en otro hilo
+                        for (int i = 0; i < todos.size(); i++)
+                        {
+                            if (todos.get(i).getNo_control().equals(guardado.getNo_control()))
+                            {
+                                todos.set(i, guardado);
+                            }
+                        }
+                        avisoAlCerrar = "Cambios guardados: " + guardado.getNombre();
+                        recargar(null);
+                    }
+                    mostrarVistaAlumnos();
+                });
+        abrirFormulario(pnl);
+        // a la derecha queda la ficha con los datos GUARDADOS, para comparar
+        mostrarFicha(a);
+        accionesFicha.setVisible(false);
+        lblFichaGuardada.setVisible(true);
+        bloquear("Editando a " + a.getNombre());
+        pnl.enfocar();
     }
 
     private void darBajaSeleccionado()
     {
-        Alumno a = seleccionado();
+        if (modoFormularioActivo || trabajando)
+        {
+            return;
+        }
+        Alumno a = alumnoElegido("dar de baja");
         if (a == null)
         {
             return;
         }
         Object[] opciones =
         {
-            "Dar de baja", "Cancelar"
+            "Sí, dar de baja", "No, cancelar"
         };
         int r = JOptionPane.showOptionDialog(this,
-                "¿Dar de baja a " + a.getNombre() + " (No. de control " + a.getNo_control() + ")?\n"
-                + "Esta acción no se puede deshacer.",
+                "¿Dar de baja a " + a.getNombre() + "?\n"
+                + "No. de control: " + a.getNo_control() + "\n\n"
+                + "Ya no aparecerá en la lista, pero sus datos se conservan en la base de datos.",
                 "Confirmar baja", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE,
-                null, opciones, opciones[1]); // "Cancelar" queda como opción por defecto
+                null, opciones, opciones[1]); // "No, cancelar" queda como opción por defecto
         if (r != 0)
         {
             return;
         }
 
         int filaAnterior = tabla.getSelectedRow();
-        if (controllerAdministracion.darBajaAlumno(a))
+        trabajando = true;
+        setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        lblContador.setText("Dando de baja a " + a.getNombre() + "...");
+
+        // el UPDATE va a la base de datos: en otro hilo
+        SwingWorker<Boolean, Void> worker = new SwingWorker<>()
         {
-            log.info("Alumno con No. Control {} dado de baja", a.getNo_control());
-            recargar(null);
-            // seleccionar el siguiente alumno para seguir trabajando sin tocar el mouse
-            if (tabla.getRowCount() > 0)
+            @Override
+            protected Boolean doInBackground() throws AppException
             {
-                int fila = Math.min(filaAnterior, tabla.getRowCount() - 1);
-                tabla.setRowSelectionInterval(fila, fila);
+                return controllerAdministracion.darBajaAlumno(a);
             }
-            tabla.requestFocusInWindow();
-        } else
-        {
-            error("No se pudo dar de baja", "El alumno ya no existe en la lista.");
-        }
+
+            @Override
+            protected void done()
+            {
+                setCursor(null);
+                trabajando = false;
+                try
+                {
+                    if (get())
+                    {
+                        log.info("Alumno con No. Control {} dado de baja", a.getNo_control());
+                        todos.removeIf(x -> x.getNo_control().equals(a.getNo_control()));
+                        aplicarFiltros();
+                        avisar("Se dio de baja a " + a.getNombre());
+                        // seleccionar el siguiente alumno para seguir trabajando sin tocar el mouse
+                        if (tabla.getRowCount() > 0)
+                        {
+                            int fila = Math.min(Math.max(filaAnterior, 0), tabla.getRowCount() - 1);
+                            tabla.setRowSelectionInterval(fila, fila);
+                        }
+                        tabla.requestFocusInWindow();
+                    } else
+                    {
+                        error("No se pudo dar de baja", "El alumno ya no existe o ya estaba dado de baja.");
+                        recargar(null);
+                    }
+                } catch (InterruptedException e)
+                {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException e)
+                {
+                    log.error("Error al dar de baja", e);
+                    error("No se pudo dar de baja", mensajeDe(e));
+                    aplicarFiltros();
+                }
+            }
+        };
+        worker.execute();
     }
 
     private void generarReportePdf()
     {
+        if (trabajando || !datosDisponibles())
+        {
+            return;
+        }
         if (visibles.isEmpty())
         {
-            JOptionPane.showMessageDialog(this, "No hay alumnos en la tabla para generar el reporte.",
-                    "Reporte PDF", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, todos.isEmpty()
+                    ? "Todavía no hay alumnos registrados, así que el reporte saldría vacío.\n"
+                    + "Usa «Nuevo alumno» para agregar el primero."
+                    : "Ningún alumno coincide con la búsqueda o los filtros, así que el reporte saldría vacío.\n"
+                    + "Pulsa «Limpiar» para ver a todos.",
+                    "Reporte PDF", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         // el PDF sale en el mismo orden en que se ve la tabla
@@ -1390,11 +1898,131 @@ public class VtnAdministrador extends javax.swing.JFrame
         {
             enOrden.add(visibles.get(tabla.convertRowIndexToModel(i)));
         }
-        Pdf.generarPdf(enOrden);
+        String filtros = descripcionFiltros();
+
+        trabajando = true;
+        btnPdf.setText("Generando...");
+        setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+
+        // escribir el archivo puede tardar: en otro hilo
+        SwingWorker<java.io.File, Void> worker = new SwingWorker<>()
+        {
+            @Override
+            protected java.io.File doInBackground() throws Exception
+            {
+                return Pdf.generarPdf(enOrden, filtros);
+            }
+
+            @Override
+            protected void done()
+            {
+                setCursor(null);
+                trabajando = false;
+                btnPdf.setText("Reporte PDF");
+                try
+                {
+                    java.io.File archivo = get();
+                    log.info("PDF generado en {}", archivo.getAbsolutePath());
+                    Object[] opciones =
+                    {
+                        "Abrir el PDF", "Cerrar"
+                    };
+                    int r = JOptionPane.showOptionDialog(VtnAdministrador.this,
+                            "El reporte con " + enOrden.size() + " alumno(s) se guardó en:\n"
+                            + archivo.getAbsolutePath(),
+                            "Reporte PDF listo", JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE,
+                            null, opciones, opciones[0]);
+                    if (r == 0)
+                    {
+                        abrirArchivo(archivo);
+                    }
+                } catch (InterruptedException e)
+                {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException e)
+                {
+                    log.error("Error al generar el PDF", e);
+                    error("No se pudo generar el PDF", "Revisa que el archivo no esté abierto en otro "
+                            + "programa e intenta de nuevo.\n\nDetalle: " + e.getCause().getMessage());
+                }
+            }
+        };
+        worker.execute();
+    }
+
+    /** Texto con los filtros activos (va en el encabezado del PDF). */
+    private String descripcionFiltros()
+    {
+        List<String> f = new ArrayList<>();
+        String carrera = texto(cmbCarrera.getSelectedItem());
+        String materia = texto(cmbMateria.getSelectedItem());
+        if (!txtBuscar.getText().isBlank())
+        {
+            f.add("búsqueda \"" + txtBuscar.getText().trim() + "\"");
+        }
+        if (!carrera.isEmpty() && !TODAS.equals(carrera))
+        {
+            f.add("carrera " + carrera);
+        }
+        if (!materia.isEmpty() && !TODAS.equals(materia))
+        {
+            f.add("materia " + materia);
+        }
+        double min = ((Number) spMin.getValue()).doubleValue(), max = ((Number) spMax.getValue()).doubleValue();
+        if (min > 0 || max < 10)
+        {
+            f.add(String.format(Locale.US, "promedio de %.1f a %.1f", Math.min(min, max), Math.max(min, max)));
+        }
+        return f.isEmpty() ? "Todos los alumnos" : "Filtros: " + String.join(", ", f);
+    }
+
+    private void abrirArchivo(java.io.File archivo)
+    {
+        try
+        {
+            if (java.awt.Desktop.isDesktopSupported())
+            {
+                java.awt.Desktop.getDesktop().open(archivo);
+                return;
+            }
+        } catch (java.io.IOException | RuntimeException e)
+        {
+            log.warn("No se pudo abrir el PDF", e);
+        }
+        JOptionPane.showMessageDialog(this, "No se pudo abrir automáticamente.\nBúscalo en:\n"
+                + archivo.getAbsolutePath(), "Reporte PDF", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    /** Mensaje verde breve en la esquina inferior derecha (se borra solo). */
+    private void avisar(String texto)
+    {
+        lblEstado.setText(texto);
+        Estilos.icono(lblEstado, FontAwesomeSolid.CHECK_CIRCLE, 14);
+        if (timerEstado != null)
+        {
+            timerEstado.stop();
+        }
+        timerEstado = new javax.swing.Timer(6000, e ->
+        {
+            lblEstado.setText("");
+            lblEstado.setIcon(null);
+        });
+        timerEstado.setRepeats(false);
+        timerEstado.start();
+    }
+
+    private static int edad(java.util.Date nacimiento)
+    {
+        java.time.LocalDate n = new java.sql.Date(nacimiento.getTime()).toLocalDate();
+        return java.time.Period.between(n, java.time.LocalDate.now()).getYears();
     }
 
     private void regresar()
     {
+        if (modoFormularioActivo)
+        {
+            return;
+        }
         new VtnHome(controllerAdministracion).setVisible(true);
         dispose();
     }
@@ -1469,19 +2097,23 @@ public class VtnAdministrador extends javax.swing.JFrame
     }
 
     /**
-     * Celda de la tabla con espacio a los lados y renglones alternados. Si es
-     * la columna de promedio, va a la derecha, con un decimal y en negritas.
+     * Celda de la tabla con espacio a los lados y renglones alternados. El
+     * semestre va centrado ("3°") y el promedio a la derecha, con 2 decimales
+     * y en negritas (en rojo si es reprobatorio, menor a 7).
      */
     private static class CeldaTabla extends DefaultTableCellRenderer
     {
 
+        static final int TEXTO = 0, SEMESTRE = 1, PROMEDIO = 2;
         private static final Color ALTERNO = new Color(0xF4F9FA);
-        private final boolean promedio;
+        private static final Color REPROBADO = new Color(0xB42318);
+        private final int tipo;
 
-        CeldaTabla(boolean promedio)
+        CeldaTabla(int tipo)
         {
-            this.promedio = promedio;
-            setHorizontalAlignment(promedio ? SwingConstants.RIGHT : SwingConstants.LEFT);
+            this.tipo = tipo;
+            setHorizontalAlignment(tipo == PROMEDIO ? SwingConstants.RIGHT
+                    : (tipo == SEMESTRE ? SwingConstants.CENTER : SwingConstants.LEFT));
         }
 
         @Override
@@ -1490,15 +2122,21 @@ public class VtnAdministrador extends javax.swing.JFrame
         {
             super.getTableCellRendererComponent(t, valor, sel, false, fila, col);
             setBorder(BorderFactory.createEmptyBorder(0, 14, 0, 14));
-            setFont(promedio ? TEXTO.deriveFont(Font.BOLD) : TEXTO);
-            if (promedio)
+            setFont(tipo == PROMEDIO ? VtnAdministrador.TEXTO.deriveFont(Font.BOLD) : VtnAdministrador.TEXTO);
+            if (tipo == PROMEDIO)
             {
-                setText(valor instanceof Double ? String.format(Locale.US, "%.1f", (Double) valor) : "");
+                setText(valor instanceof Double ? String.format(Locale.US, "%.2f", (Double) valor) : "");
+            } else if (tipo == SEMESTRE)
+            {
+                setText(valor instanceof Integer && (Integer) valor > 0 ? valor + "°" : "");
             }
+            // si el texto no cabe, al dejar el mouse encima se ve completo
+            setToolTipText(tipo == TEXTO && valor != null ? valor.toString() : null);
             if (!sel)
             {
                 setBackground(fila % 2 == 0 ? Color.WHITE : ALTERNO);
-                setForeground(t.isEnabled() ? Estilos.NEGRO : Estilos.GRIS_TEXTO);
+                boolean rojo = tipo == PROMEDIO && valor instanceof Double && (Double) valor < 7;
+                setForeground(!t.isEnabled() ? Estilos.GRIS_TEXTO : (rojo ? REPROBADO : Estilos.NEGRO));
             }
             return this;
         }

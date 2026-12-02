@@ -1,22 +1,19 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package model;
 
 /**
+ * Datos cortos de un alumno para la consulta por carrera (guía B1-A).
  *
  * @author yerik
  */
 public class AlumnoResumen
 {
 
-    private final int no_control;
+    private final String no_control;
     private final String nombre;
     private final String correo;
     private final String carrera;
 
-    public AlumnoResumen(int no_control, String nombre, String correo, String carrera)
+    public AlumnoResumen(String no_control, String nombre, String correo, String carrera)
     {
         this.no_control = no_control;
         this.nombre = nombre;
@@ -24,7 +21,7 @@ public class AlumnoResumen
         this.carrera = carrera;
     }
 
-    public int getNo_control()
+    public String getNo_control()
     {
         return no_control;
     }
