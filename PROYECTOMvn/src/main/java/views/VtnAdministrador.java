@@ -55,7 +55,7 @@ import utils.Pdf;
  *
  * Todo el CRUD se hace desde una sola pantalla: - Consulta: tabla con filtros
  * (se actualiza mientras escribes) y ficha del alumno a la derecha. - Alta:
- * botón "Nuevo alumno" (Ctrl+N) abre DlgAlumno. - Edición: botón "Editar",
+ * botón "Nuevo alumno" (Ctrl+N) abre PnlAlumno en la misma ventana. - Edición: botón "Editar",
  * doble clic o Enter sobre la tabla abre DlgAlumno con los datos. - Baja: botón
  * "Dar de baja" o tecla Supr, con confirmación.
  *
@@ -68,8 +68,9 @@ public class VtnAdministrador extends javax.swing.JFrame
     private static final Logger log = LoggerFactory.getLogger(VtnAdministrador.class);
 
     private static final String TODAS = "Todas";
-    private static final String SELECCIONAR_CARRERA = "Selecciona una carrera";
-    private static final String SELECCIONAR_MATERIA = "Selecciona una materia";
+    // primera opción de los combos: sin filtro (la lista no se muestra hasta elegir algo)
+    private static final String SELECCIONAR_CARRERA = "— Elige —";
+    private static final String SELECCIONAR_MATERIA = "— Elige —";
     private static final SimpleDateFormat FORMATO_FECHA = new SimpleDateFormat("dd/MM/yyyy");
 
     // ---------- ESTADO ----------
@@ -126,6 +127,12 @@ public class VtnAdministrador extends javax.swing.JFrame
     private final JButton btnAviso = new JButton();
     private final JLabel lblAvisoAtajo = new JLabel();
     private boolean avisoSinAlumnos = true; // true: "aún no hay"; false: "sin resultados"
+    private boolean avisoConsulta = false;  // true: aviso de "elige un filtro" (consulta guiada)
+    private final JButton btnAviso2 = new JButton("Nuevo alumno"); // botón secundario del aviso
+
+    // guía que ocupa el panel derecho mientras se captura un alumno
+    private final JLabel lblGuiaPaso1 = new JLabel();
+    private final JLabel lblGuiaPaso2 = new JLabel();
 
     // ficha: muestra los datos del alumno o un aviso si no hay selección
     private final JPanel areaFicha = new JPanel(new java.awt.CardLayout());
@@ -150,12 +157,132 @@ public class VtnAdministrador extends javax.swing.JFrame
         setSize(1280, 760);
 
         construirInterfaz();
+        pintarInactivos();
         configurarAtajos();
         cargarCatalogos();
         recargar(null);
 
         Estilos.estilizarVentana(this); // fondo crema + centrada
         txtBuscar.requestFocusInWindow();
+    }
+
+    // ==================================================================
+    // COLORES DE CONTROLES INACTIVOS
+    // ==================================================================
+    /** Gris oscuro legible para lo que está desactivado (antes se veía casi blanco). */
+    static final Color INACTIVO = new Color(0x56696C);
+    /** Fondo gris muy suave: se nota que está apagado, pero se lee bien. */
+    static final Color FONDO_INACTIVO = new Color(0xE9EEEF);
+
+    /**
+     * Swing pinta lo desactivado en gris muy clarito y los combos en azul
+     * pálido. Aquí se les pone un gris oscuro y un fondo gris suave para que
+     * el usuario los lea bien y aun así entienda que no se pueden usar.
+     */
+    private void pintarInactivos()
+    {
+        javax.swing.UIManager.put("ComboBox.disabledForeground", INACTIVO);
+        javax.swing.UIManager.put("ComboBox.disabledBackground", FONDO_INACTIVO);
+
+        for (JButton b : new JButton[]
+        {
+            btnNuevo, btnEditar, btnBaja, btnPdf, btnRegresar, btnFEditar, btnFBaja, btnLimpiar
+        })
+        {
+            if (b.getUI() instanceof javax.swing.plaf.metal.MetalButtonUI)
+            {
+                b.setUI(new javax.swing.plaf.metal.MetalButtonUI()
+                {
+                    @Override
+                    protected Color getDisabledTextColor()
+                    {
+                        return INACTIVO;
+                    }
+                });
+            }
+            if (b.getIcon() != null)
+            {
+                b.setDisabledIcon(iconoInactivo(b.getIcon()));
+            }
+            if (b == btnLimpiar)
+            {
+                continue; // es un enlace: no lleva fondo
+            }
+            Color fondoNormal = b.getBackground();
+            b.addPropertyChangeListener("enabled", e ->
+                    b.setBackground(b.isEnabled() ? fondoNormal : FONDO_INACTIVO));
+            // el estilo cambia el fondo al pasar el mouse; si está apagado, se queda gris
+            b.addMouseListener(new MouseAdapter()
+            {
+                @Override
+                public void mouseEntered(MouseEvent e)
+                {
+                    if (!b.isEnabled())
+                    {
+                        b.setBackground(FONDO_INACTIVO);
+                    }
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e)
+                {
+                    if (!b.isEnabled())
+                    {
+                        b.setBackground(FONDO_INACTIVO);
+                    }
+                }
+            });
+            if (!b.isEnabled())
+            {
+                b.setBackground(FONDO_INACTIVO);
+            }
+        }
+
+        txtBuscar.setDisabledTextColor(INACTIVO);
+        for (JSpinner sp : new JSpinner[]
+        {
+            spMin, spMax
+        })
+        {
+            if (sp.getEditor() instanceof JSpinner.DefaultEditor)
+            {
+                ((JSpinner.DefaultEditor) sp.getEditor()).getTextField().setDisabledTextColor(INACTIVO);
+            }
+        }
+    }
+
+    /** Mismo icono, pero pintado del gris de "inactivo". */
+    private static javax.swing.Icon iconoInactivo(javax.swing.Icon base)
+    {
+        return new javax.swing.Icon()
+        {
+            @Override
+            public int getIconWidth()
+            {
+                return base.getIconWidth();
+            }
+
+            @Override
+            public int getIconHeight()
+            {
+                return base.getIconHeight();
+            }
+
+            @Override
+            public void paintIcon(java.awt.Component c, java.awt.Graphics g, int x, int y)
+            {
+                int w = Math.max(1, getIconWidth()), h = Math.max(1, getIconHeight());
+                java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(w, h,
+                        java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                java.awt.Graphics2D gi = img.createGraphics();
+                base.paintIcon(c, gi, 0, 0);
+                gi.setComposite(java.awt.AlphaComposite.SrcIn);
+                gi.setColor(INACTIVO);
+                gi.fillRect(0, 0, w, h);
+                gi.dispose();
+                g.drawImage(img, x, y, null);
+            }
+        };
     }
 
     // ==================================================================
@@ -289,7 +416,7 @@ public class VtnAdministrador extends javax.swing.JFrame
         Estilos.estilizarCampo(txtBuscar);
         txtBuscar.setFont(TEXTO);
         txtBuscar.setMinimumSize(new Dimension(150, txtBuscar.getPreferredSize().height));
-        txtBuscar.setPreferredSize(new Dimension(240, txtBuscar.getPreferredSize().height));
+        txtBuscar.setPreferredSize(new Dimension(220, txtBuscar.getPreferredSize().height));
         txtBuscar.setToolTipText("Escribe un nombre, un No. de control o un correo");
         filtros.add(txtBuscar);
 
@@ -308,7 +435,7 @@ public class VtnAdministrador extends javax.swing.JFrame
         Estilos.icono(lCarrera, FontAwesomeSolid.BOOK, 16);
         filtros.add(lCarrera);
         Estilos.estilizarCombo(cmbCarrera);
-        cmbCarrera.setPreferredSize(new Dimension(170, cmbCarrera.getPreferredSize().height));
+        cmbCarrera.setPreferredSize(new Dimension(165, cmbCarrera.getPreferredSize().height));
         cmbCarrera.setMinimumSize(new Dimension(110, cmbCarrera.getPreferredSize().height));
         filtros.add(cmbCarrera);
 
@@ -316,7 +443,7 @@ public class VtnAdministrador extends javax.swing.JFrame
         Estilos.icono(lMateria, FontAwesomeSolid.GRADUATION_CAP, 16);
         filtros.add(lMateria);
         Estilos.estilizarCombo(cmbMateria);
-        cmbMateria.setPreferredSize(new Dimension(150, cmbMateria.getPreferredSize().height));
+        cmbMateria.setPreferredSize(new Dimension(165, cmbMateria.getPreferredSize().height));
         cmbMateria.setMinimumSize(new Dimension(100, cmbMateria.getPreferredSize().height));
         filtros.add(cmbMateria);
 
@@ -332,7 +459,8 @@ public class VtnAdministrador extends javax.swing.JFrame
         filtros.add(spMax);
 
         // "Limpiar filtros" como enlace: es una acción secundaria
-        btnLimpiar.setText("Limpiar filtros");
+        btnLimpiar.setText("Limpiar");
+        btnLimpiar.setToolTipText("Quitar todos los filtros");
         java.util.Map<java.awt.font.TextAttribute, Object> subrayado = new java.util.HashMap<>();
         subrayado.put(java.awt.font.TextAttribute.UNDERLINE, java.awt.font.TextAttribute.UNDERLINE_ON);
         btnLimpiar.setFont(TEXTO.deriveFont(14f).deriveFont(subrayado));
@@ -471,7 +599,10 @@ public class VtnAdministrador extends javax.swing.JFrame
                 BorderFactory.createEmptyBorder(8, 20, 8, 20)));
         btnAviso.addActionListener(e ->
         {
-            if (avisoSinAlumnos)
+            if (avisoConsulta)
+            {
+                verTodos();
+            } else if (avisoSinAlumnos)
             {
                 nuevoAlumno();
             } else
@@ -479,6 +610,14 @@ public class VtnAdministrador extends javax.swing.JFrame
                 limpiarFiltros();
             }
         });
+        Estilos.estilizarBoton(btnAviso2);
+        compactar(btnAviso2, 22);
+        btnAviso2.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Estilos.NEGRO, 2),
+                BorderFactory.createEmptyBorder(8, 20, 8, 20)));
+        Estilos.icono(btnAviso2, FontAwesomeSolid.USER_PLUS, 18);
+        btnAviso2.addActionListener(e -> nuevoAlumno());
+        btnAviso2.setVisible(false);
 
         GridBagConstraints g = new GridBagConstraints();
         g.gridx = 0;
@@ -493,7 +632,11 @@ public class VtnAdministrador extends javax.swing.JFrame
         aviso.add(lblAvisoTexto, g);
         g.gridy = 3;
         g.insets = new Insets(0, 0, 8, 0);
-        aviso.add(btnAviso, g);
+        JPanel botonesAviso = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
+        botonesAviso.setOpaque(false);
+        botonesAviso.add(btnAviso);
+        botonesAviso.add(btnAviso2);
+        aviso.add(botonesAviso, g);
         g.gridy = 4;
         aviso.add(lblAvisoAtajo, g);
         return aviso;
@@ -533,6 +676,8 @@ public class VtnAdministrador extends javax.swing.JFrame
             return;
         }
         avisoSinAlumnos = sinAlumnos;
+        avisoConsulta = false;
+        btnAviso2.setVisible(false);
         if (sinAlumnos)
         {
             Estilos.icono(lblAvisoIcono, FontAwesomeSolid.USERS, 44);
@@ -555,21 +700,58 @@ public class VtnAdministrador extends javax.swing.JFrame
         ((java.awt.CardLayout) areaTabla.getLayout()).show(areaTabla, "aviso");
     }
 
-    private void mostrarAvisoBusqueda()
+    /**
+     * Consulta guiada: la lista no aparece hasta elegir un filtro, pero el
+     * usuario puede ver a todos con un clic.
+     */
+    private void mostrarAvisoBusqueda(int totalAlumnos)
     {
         if (modoFormularioActivo)
         {
             return;
         }
-        avisoSinAlumnos = true;
+        avisoConsulta = true;
+        avisoSinAlumnos = false;
         Estilos.icono(lblAvisoIcono, FontAwesomeSolid.SEARCH, 40);
         lblAvisoTitulo.setText("CONSULTA DE ALUMNOS");
-        lblAvisoTexto.setText("<html><div style='text-align:center;width:340px'>Selecciona una carrera, una materia "
-                + "o escribe en el buscador para consultar alumnos.</div></html>");
-        btnAviso.setText("Nuevo alumno");
-        Estilos.icono(btnAviso, FontAwesomeSolid.USER_PLUS, 18);
-        lblAvisoAtajo.setText("o presiona Ctrl + N");
+        lblAvisoTexto.setText("<html><div style='text-align:center;width:360px'>Elige una carrera o una materia, "
+                + "o escribe un nombre en el buscador para ver a los alumnos.</div></html>");
+        btnAviso.setText("Ver todos los alumnos");
+        Estilos.icono(btnAviso, FontAwesomeSolid.LIST, 18);
+        btnAviso2.setVisible(true);
+        lblAvisoAtajo.setText("Hay " + totalAlumnos + (totalAlumnos == 1 ? " alumno registrado" : " alumnos registrados")
+                + "  ·  Ctrl + N para registrar uno nuevo");
         ((java.awt.CardLayout) areaTabla.getLayout()).show(areaTabla, "aviso");
+    }
+
+    /**
+     * Mientras se captura un alumno, la búsqueda, los filtros, la tabla y los
+     * botones de arriba se bloquean para no perder lo escrito por accidente.
+     */
+    private void bloquear(boolean b)
+    {
+        for (JComponent c : new JComponent[]
+        {
+            btnNuevo, btnEditar, btnBaja, btnPdf, btnRegresar,
+            txtBuscar, cmbCarrera, cmbMateria, spMin, spMax, btnLimpiar, tabla
+        })
+        {
+            c.setEnabled(!b);
+        }
+        if (b)
+        {
+            lblContador.setText("Mientras capturas, la búsqueda y los botones de arriba se bloquean "
+                    + "para no perder lo escrito.");
+        }
+    }
+
+    /**
+     * "Ver todos los alumnos": elige "Todas" en carrera y muestra la lista.
+     */
+    private void verTodos()
+    {
+        cmbCarrera.setSelectedItem(TODAS);
+        tabla.requestFocusInWindow();
     }
 
     /**
@@ -612,31 +794,33 @@ public class VtnAdministrador extends javax.swing.JFrame
         g.insets = new Insets(0, 0, 10, 0);
         ficha.add(lblFControl, g);
 
-        // promedio destacado entre dos líneas
+        // promedio destacado (se agrega al final de la ficha)
         JPanel prom = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         prom.setOpaque(false);
         prom.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 1, 0, new Color(0xE3EEEE)),
-                BorderFactory.createEmptyBorder(4, 0, 4, 0)));
+                BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(0xE3EEEE)),
+                BorderFactory.createEmptyBorder(6, 0, 0, 0)));
         prom.add(lblFPromedio);
         JLabel lProm = new JLabel("PROMEDIO");
         lProm.setFont(Estilos.fuente(Font.PLAIN, 16));
         lProm.setForeground(Estilos.GRIS_TEXTO);
         prom.add(lProm);
-        g.gridy = 2;
-        g.insets = new Insets(0, 0, 12, 0);
-        ficha.add(prom, g);
-
         // cada dato con su título arriba y el valor abajo (menos amontonado)
+        g.insets = new Insets(4, 0, 10, 0);
+        g.gridy = 2;
+        ficha.add(dato("Carrera", FontAwesomeSolid.BOOK, lblFCarrera), g);
         g.insets = new Insets(0, 0, 10, 0);
         g.gridy = 3;
-        ficha.add(dato("Carrera", FontAwesomeSolid.BOOK, lblFCarrera), g);
-        g.gridy = 4;
         ficha.add(dato("Correo", FontAwesomeSolid.ENVELOPE, lblFCorreo), g);
-        g.gridy = 5;
+        g.gridy = 4;
         ficha.add(dato("Nacimiento", FontAwesomeSolid.CALENDAR_ALT, lblFFecha), g);
-        g.gridy = 6;
+        g.gridy = 5;
         ficha.add(dato("Materias", FontAwesomeSolid.GRADUATION_CAP, txtFMaterias), g);
+
+        // el promedio va al final: primero se leen los datos y luego el resultado
+        g.gridy = 6;
+        g.insets = new Insets(4, 0, 0, 0);
+        ficha.add(prom, g);
         // relleno: deja los datos arriba
         g.gridy = 7;
         g.weighty = 1;
@@ -695,8 +879,85 @@ public class VtnAdministrador extends javax.swing.JFrame
         areaFicha.setOpaque(false);
         areaFicha.add(conBotones, "datos");
         areaFicha.add(vacia, "vacia");
+        areaFicha.add(crearGuia(), "guia");
         tarjeta.add(areaFicha, BorderLayout.CENTER);
         return tarjeta;
+    }
+
+    /**
+     * Guía que sustituye a la ficha mientras se captura un alumno: en qué paso
+     * va y qué teclas usar. Así ese espacio no queda vacío.
+     */
+    private JPanel crearGuia()
+    {
+        JPanel guia = new JPanel(new GridBagLayout());
+        guia.setOpaque(false);
+        guia.setBorder(BorderFactory.createEmptyBorder(20, 18, 20, 18));
+        JLabel titulo = new JLabel("CÓMO VAS");
+        titulo.setFont(Estilos.fuente(Font.PLAIN, 24));
+        titulo.setForeground(Estilos.GRIS_TEXTO);
+        Estilos.icono(titulo, FontAwesomeSolid.INFO_CIRCLE, 20);
+        titulo.setIconTextGap(8);
+        for (JLabel l : new JLabel[]
+        {
+            lblGuiaPaso1, lblGuiaPaso2
+        })
+        {
+            l.setOpaque(true);
+            l.setFont(TEXTO.deriveFont(13f));
+            l.setVerticalAlignment(SwingConstants.TOP);
+        }
+        JLabel teclas = new JLabel("<html>Enter = Siguiente / Guardar<br>Esc = salir sin guardar</html>");
+        teclas.setFont(TEXTO.deriveFont(13f));
+        teclas.setForeground(Estilos.GRIS_TEXTO);
+        teclas.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(0xE3EEEE)),
+                BorderFactory.createEmptyBorder(10, 0, 0, 0)));
+
+        GridBagConstraints g = new GridBagConstraints();
+        g.gridx = 0;
+        g.fill = GridBagConstraints.HORIZONTAL;
+        g.weightx = 1;
+        g.anchor = GridBagConstraints.NORTH;
+        g.gridy = 0;
+        g.insets = new Insets(0, 0, 12, 0);
+        guia.add(titulo, g);
+        g.gridy = 1;
+        g.insets = new Insets(0, 0, 8, 0);
+        guia.add(lblGuiaPaso1, g);
+        g.gridy = 2;
+        guia.add(lblGuiaPaso2, g);
+        g.gridy = 3;
+        g.weighty = 1;
+        guia.add(javax.swing.Box.createVerticalGlue(), g);
+        g.gridy = 4;
+        g.weighty = 0;
+        guia.add(teclas, g);
+        return guia;
+    }
+
+    /**
+     * Marca en la guía el paso actual (turquesa) y el terminado (palomita).
+     */
+    private void actualizarGuia(int paso)
+    {
+        pasoGuia(lblGuiaPaso1, "1", "DATOS PERSONALES", "Nombre, apellidos y fecha de nacimiento.", paso == 1, paso == 2);
+        pasoGuia(lblGuiaPaso2, "2", "DATOS ACADÉMICOS", "No. de control, promedio, carrera, correo y materias.",
+                paso == 2, false);
+    }
+
+    private void pasoGuia(JLabel l, String n, String titulo, String desc, boolean actual, boolean hecho)
+    {
+        String color = actual ? "#08292D" : (hecho ? "#1F7A86" : "#7D9999");
+        String marca = hecho ? "&#10003;" : n;
+        l.setText("<html><table cellpadding=0 cellspacing=0><tr><td valign=top width=26>"
+                + "<font size=5 color='" + color + "'><b>" + marca + "</b></font></td><td>"
+                + "<font size=4 color='" + color + "'><b>" + titulo + "</b></font><br>"
+                + "<font color='#4D6A6A'>" + desc + "</font></td></tr></table></html>");
+        l.setBackground(actual ? Estilos.HOVER_SUAVE : Estilos.CREMA_CLARO);
+        l.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 4, 0, 0, actual ? Estilos.NARANJA : Estilos.CREMA_CLARO),
+                BorderFactory.createEmptyBorder(8, 10, 8, 8)));
     }
 
     /**
@@ -834,20 +1095,12 @@ public class VtnAdministrador extends javax.swing.JFrame
             return;
         }
 
-        String texto = txtBuscar.getText().trim().toLowerCase();
+        // con el formulario abierto todo lo demás está bloqueado: no se toca la vista
         if (modoFormularioActivo)
         {
-            if (!texto.isEmpty())
-            {
-                modoFormularioActivo = false;
-                pnlContenedorFormulario.removeAll();
-                pnlContenedorFormulario.revalidate();
-                pnlContenedorFormulario.repaint();
-            } else
-            {
-                return;
-            }
+            return;
         }
+        String texto = txtBuscar.getText().trim().toLowerCase();
 
         String noControlPrevio = seleccionado() != null ? seleccionado().getNo_control() : null;
 
@@ -859,13 +1112,14 @@ public class VtnAdministrador extends javax.swing.JFrame
         boolean hayMateria = !SELECCIONAR_MATERIA.equals(materia) && !materia.isEmpty() && !"null".equals(materia);
         boolean tieneFiltro = hayTexto || hayCarrera || hayMateria;
 
-        if (!tieneFiltro)
+        int totalAlumnos = controllerAdministracion.consultarAlumno().size();
+        if (!tieneFiltro && totalAlumnos > 0)
         {
             visibles.clear();
             modelo.setRowCount(0);
             mostrarFicha(null);
-            mostrarAvisoBusqueda();
-            lblContador.setText("Selecciona una carrera o busca por nombre/número de control");
+            mostrarAvisoBusqueda(totalAlumnos);
+            lblContador.setText("Elige un filtro o pulsa «Ver todos los alumnos»");
             btnPdf.setEnabled(false);
             return;
         }
@@ -1021,6 +1275,10 @@ public class VtnAdministrador extends javax.swing.JFrame
     // ==================================================================
     private void nuevoAlumno()
     {
+        if (modoFormularioActivo)
+        {
+            return; // ya está abierto: no se reinicia ni se pierde lo capturado
+        }
         modoFormularioActivo = true;
         PnlAlumno pnl = new PnlAlumno(
                 controllerAdministracion,
@@ -1047,13 +1305,17 @@ public class VtnAdministrador extends javax.swing.JFrame
         pnlContenedorFormulario.repaint();
 
         ((java.awt.CardLayout) areaTabla.getLayout()).show(areaTabla, "formulario");
-        mostrarFicha(null);
+        // el panel derecho muestra la guía de pasos en lugar de la ficha vacía
+        pnl.setAlCambiarPaso(this::actualizarGuia);
+        ((java.awt.CardLayout) areaFicha.getLayout()).show(areaFicha, "guia");
+        bloquear(true);
         pnl.enfocar();
     }
 
     private void mostrarVistaAlumnos()
     {
         modoFormularioActivo = false;
+        bloquear(false);
         pnlContenedorFormulario.removeAll();
         pnlContenedorFormulario.revalidate();
         pnlContenedorFormulario.repaint();

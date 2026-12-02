@@ -100,6 +100,10 @@ public class PnlAlumno extends JPanel
     private int pasoActual = 1;
     private final JPanel pnlCards = new JPanel(new CardLayout());
     private final JLabel lblTitulo = new JLabel();
+    private final IndicadorPasos indicador = new IndicadorPasos();
+    private final JLabel lblExito = new JLabel();               // aviso verde después de guardar
+    private java.util.function.IntConsumer alCambiarPaso;      // avisa a la ventana en qué paso vamos
+    private static final int ALTO_CAMPO = 40;                  // misma altura para todos los campos
     private final JLabel lblResumen = new JLabel(" ");
     private final JButton btnAnterior = new JButton("Anterior");
     private final JButton btnSiguiente = new JButton("Siguiente");
@@ -122,6 +126,15 @@ public class PnlAlumno extends JPanel
         }
         escucharCambios();
         actualizarResumen();
+    }
+
+    /**
+     * La ventana se entera de en qué paso va el usuario (para su guía).
+     */
+    public void setAlCambiarPaso(java.util.function.IntConsumer accion)
+    {
+        this.alCambiarPaso = accion;
+        accion.accept(pasoActual);
     }
 
     /**
@@ -176,12 +189,17 @@ public class PnlAlumno extends JPanel
         setBackground(Estilos.CREMA_CLARO);
 
         // ---- título: NUEVO ALUMNO / EDITANDO ----
-        lblTitulo.setFont(Estilos.fuente(java.awt.Font.PLAIN, 26));
+        lblTitulo.setFont(Estilos.fuente(java.awt.Font.PLAIN, 28));
         lblTitulo.setForeground(Estilos.AZUL);
-        lblTitulo.setBorder(BorderFactory.createCompoundBorder(
+        lblTitulo.setText(original == null ? "NUEVO ALUMNO" : "EDITANDO · " + original.getNo_control());
+        JPanel encabezado = new JPanel(new BorderLayout(0, 10));
+        encabezado.setOpaque(false);
+        encabezado.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 2, 0, Estilos.NEGRO),
-                BorderFactory.createEmptyBorder(10, 16, 8, 16)));
-        raiz.add(lblTitulo, BorderLayout.NORTH);
+                BorderFactory.createEmptyBorder(12, 20, 12, 20)));
+        encabezado.add(lblTitulo, BorderLayout.NORTH);
+        encabezado.add(indicador, BorderLayout.CENTER); // ① Datos personales —— ② Datos académicos
+        raiz.add(encabezado, BorderLayout.NORTH);
 
         // ---- estilos del proyecto (antes de registrar los campos) ----
         for (JTextField t : new JTextField[]
@@ -200,7 +218,24 @@ public class PnlAlumno extends JPanel
             if (c instanceof JTextField)
             {
                 c.setFont(VtnAdministrador.TEXTO); // la fuente de títulos cortaba la fecha
+                ((JTextField) c).setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
+            } else if (c instanceof JButton)
+            {
+                // botón del calendario dentro del borde, separado por una línea
+                JButton b = (JButton) c;
+                b.setBorder(BorderFactory.createMatteBorder(0, 2, 0, 0, Estilos.NEGRO));
+                b.setPreferredSize(new Dimension(36, 36));
+                b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             }
+        }
+        // todos los campos con la misma altura: la fecha ya no se ve cortada
+        for (JComponent c : new JComponent[]
+        {
+            txtNombre, txtApPat, txtApMat, txtNoControl, txtCorreo, txtPromedio, cmbCarrera, dcNacimiento
+        })
+        {
+            c.setPreferredSize(new Dimension(200, ALTO_CAMPO));
+            c.setMinimumSize(new Dimension(120, ALTO_CAMPO));
         }
 
         // ==========================================
@@ -208,18 +243,23 @@ public class PnlAlumno extends JPanel
         // ==========================================
         JPanel pnlPersonales = new JPanel(new GridBagLayout());
         pnlPersonales.setOpaque(false);
-        pnlPersonales.setBorder(BorderFactory.createEmptyBorder(12, 16, 8, 16));
+        pnlPersonales.setBorder(BorderFactory.createEmptyBorder(18, 22, 8, 22));
         GridBagConstraints g1 = new GridBagConstraints();
         g1.fill = GridBagConstraints.HORIZONTAL;
         g1.anchor = GridBagConstraints.NORTHWEST;
         g1.weightx = 1;
 
-        seccion(pnlPersonales, g1, 0, "Datos personales");
+        // (el indicador de pasos ya dice "Datos personales": sin barra repetida)
+        g1.gridx = 0;
+        g1.gridy = 0;
+        g1.gridwidth = 2;
+        g1.insets = new Insets(0, 0, 12, 0);
+        pnlPersonales.add(lblExito, g1); // aviso verde tras registrar (oculto al inicio)
+        g1.gridwidth = 1;
         campo(pnlPersonales, g1, 1, 0, 2, "Nombre(s)", txtNombre);
         campo(pnlPersonales, g1, 2, 0, 1, "Apellido paterno", txtApPat);
         campo(pnlPersonales, g1, 2, 1, 1, "Apellido materno", txtApMat);
         campo(pnlPersonales, g1, 3, 0, 1, "Fecha de nacimiento", dcNacimiento);
-        campo(pnlPersonales, g1, 3, 1, 1, "No. de control", txtNoControl);
 
         g1.gridx = 0;
         g1.gridy = 4;
@@ -231,16 +271,17 @@ public class PnlAlumno extends JPanel
         // ==========================================
         JPanel pnlAcademicos = new JPanel(new GridBagLayout());
         pnlAcademicos.setOpaque(false);
-        pnlAcademicos.setBorder(BorderFactory.createEmptyBorder(12, 16, 8, 16));
+        pnlAcademicos.setBorder(BorderFactory.createEmptyBorder(18, 22, 8, 22));
         GridBagConstraints g2 = new GridBagConstraints();
         g2.fill = GridBagConstraints.HORIZONTAL;
         g2.anchor = GridBagConstraints.NORTHWEST;
         g2.weightx = 1;
 
-        seccion(pnlAcademicos, g2, 0, "Datos académicos");
-        campo(pnlAcademicos, g2, 1, 0, 2, "Carrera", cmbCarrera);
-        campo(pnlAcademicos, g2, 2, 0, 1, "Correo", txtCorreo);
-        campo(pnlAcademicos, g2, 2, 1, 1, "Promedio (0 a 100)", txtPromedio);
+        // el No. de control es un dato escolar: va con los datos académicos
+        campo(pnlAcademicos, g2, 0, 0, 1, "No. de control", txtNoControl);
+        campo(pnlAcademicos, g2, 0, 1, 1, "Promedio (0 a 100)", txtPromedio);
+        campo(pnlAcademicos, g2, 1, 0, 1, "Carrera", cmbCarrera);
+        campo(pnlAcademicos, g2, 1, 1, 1, "Correo", txtCorreo);
 
         // materias: casillas en 2 columnas
         panelMaterias = new JPanel(new GridLayout(0, 2, 10, 4));
@@ -260,21 +301,62 @@ public class PnlAlumno extends JPanel
         {
             agregarCasilla(m);
         }
-        JScrollPane spMaterias = new JScrollPane(panelMaterias);
+        // las casillas se acomodan arriba (sin hueco en blanco encima)
+        JPanel arribaMaterias = new JPanel(new BorderLayout());
+        arribaMaterias.setBackground(Estilos.CREMA_CLARO);
+        arribaMaterias.add(panelMaterias, BorderLayout.NORTH);
+        JScrollPane spMaterias = new JScrollPane(arribaMaterias);
         Estilos.estilizarScroll(spMaterias);
         spMaterias.setPreferredSize(new Dimension(0, 110));
         spMaterias.getVerticalScrollBar().setUnitIncrement(16);
-        campo(pnlAcademicos, g2, 3, 0, 2, "Materias que cursa", spMaterias);
+        campo(pnlAcademicos, g2, 2, 0, 2, "Materias que cursa", spMaterias);
 
         g2.gridx = 0;
-        g2.gridy = 4;
+        g2.gridy = 3;
         g2.weighty = 1;
         pnlAcademicos.add(javax.swing.Box.createVerticalGlue(), g2);
+
+        // ---- aviso verde de "registrado" (en lugar de una ventanita) ----
+        lblExito.setOpaque(true);
+        lblExito.setBackground(new java.awt.Color(0xE3F4EA));
+        lblExito.setForeground(new java.awt.Color(0x14532D));
+        lblExito.setFont(VtnAdministrador.TEXTO.deriveFont(14f));
+        lblExito.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new java.awt.Color(0x1D7A3A), 2),
+                BorderFactory.createEmptyBorder(8, 12, 8, 12)));
+        Estilos.icono(lblExito, FontAwesomeSolid.CHECK_CIRCLE, 18);
+        lblExito.setIconTextGap(10);
+        lblExito.setVisible(false);
+        // se oculta en cuanto el usuario empieza a capturar al siguiente alumno
+        txtNombre.getDocument().addDocumentListener(new DocumentListener()
+        {
+            @Override
+            public void insertUpdate(DocumentEvent e)
+            {
+                lblExito.setVisible(false);
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e)
+            {
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e)
+            {
+            }
+        });
 
         // ---- contenedor de tarjetas ----
         pnlCards.setOpaque(false);
         pnlCards.add(pnlPersonales, "personales");
-        pnlCards.add(pnlAcademicos, "academicos");
+        // si la ventana es chica, el paso 2 se desplaza en vez de aplastar los campos
+        JScrollPane spAcademicos = new JScrollPane(envolverAjustable(pnlAcademicos));
+        spAcademicos.setBorder(BorderFactory.createEmptyBorder());
+        spAcademicos.setOpaque(false);
+        spAcademicos.getViewport().setOpaque(false);
+        spAcademicos.getVerticalScrollBar().setUnitIncrement(16);
+        pnlCards.add(spAcademicos, "academicos");
         raiz.add(pnlCards, BorderLayout.CENTER);
 
         // ---- carrera ----
@@ -334,6 +416,7 @@ public class PnlAlumno extends JPanel
         Estilos.estilizarBoton(btnCancelar);
         VtnAdministrador.compactar(btnCancelar, 18);
         Estilos.icono(btnCancelar, FontAwesomeSolid.TIMES, 16);
+        btnCancelar.setText(original == null ? "Cerrar" : "Cancelar");
         btnCancelar.setToolTipText("Salir sin guardar (Esc)");
         btnCancelar.addActionListener(e -> cancelar());
 
@@ -552,12 +635,50 @@ public class PnlAlumno extends JPanel
         })
         {
             t.getDocument().addDocumentListener(dl);
+            // al escribir en un campo marcado en rojo, se le quita lo rojo
+            t.getDocument().addDocumentListener(new DocumentListener()
+            {
+                @Override
+                public void insertUpdate(DocumentEvent e)
+                {
+                    quitarError(t);
+                }
+
+                @Override
+                public void removeUpdate(DocumentEvent e)
+                {
+                    quitarError(t);
+                }
+
+                @Override
+                public void changedUpdate(DocumentEvent e)
+                {
+                }
+            });
         }
-        cmbCarrera.addActionListener(e -> actualizarResumen());
-        dcNacimiento.addPropertyChangeListener("date", e -> actualizarResumen());
+        cmbCarrera.addActionListener(e ->
+        {
+            quitarError(cmbCarrera);
+            actualizarResumen();
+        });
+        dcNacimiento.addPropertyChangeListener("date", e ->
+        {
+            quitarError(dcNacimiento);
+            actualizarResumen();
+        });
         for (JCheckBox chk : chkMaterias)
         {
-            chk.addActionListener(e -> actualizarResumen());
+            chk.addActionListener(e ->
+            {
+                for (JComponent c : errores.keySet())
+                {
+                    if (c instanceof JScrollPane)
+                    {
+                        quitarError(c);
+                    }
+                }
+                actualizarResumen();
+            });
         }
     }
 
@@ -620,8 +741,8 @@ public class PnlAlumno extends JPanel
         if (original == null)
         {
             lblResumen.setText(pasoActual == 1
-                    ? "Paso 1 de 2: Completa los datos personales y presiona Siguiente"
-                    : "Paso 2 de 2: Selecciona la carrera y materias, luego Guarda");
+                    ? "Paso 1 de 2 · Todos los campos son obligatorios"
+                    : "Paso 2 de 2 · Todos los campos son obligatorios");
             return;
         }
         List<String> c = cambios();
@@ -636,9 +757,6 @@ public class PnlAlumno extends JPanel
         CardLayout cl = (CardLayout) pnlCards.getLayout();
         if (pasoActual == 1)
         {
-            lblTitulo.setText(original == null
-                    ? "NUEVO ALUMNO · PASO 1/2: DATOS PERSONALES"
-                    : "EDITANDO · " + original.getNo_control() + " (PASO 1/2: DATOS PERSONALES)");
             cl.show(pnlCards, "personales");
             btnAnterior.setVisible(false);
             btnSiguiente.setVisible(true);
@@ -647,15 +765,17 @@ public class PnlAlumno extends JPanel
             txtNombre.requestFocusInWindow();
         } else
         {
-            lblTitulo.setText(original == null
-                    ? "NUEVO ALUMNO · PASO 2/2: DATOS ACADÉMICOS"
-                    : "EDITANDO · " + original.getNo_control() + " (PASO 2/2: DATOS ACADÉMICOS)");
             cl.show(pnlCards, "academicos");
             btnAnterior.setVisible(true);
             btnSiguiente.setVisible(false);
             btnGuardar.setVisible(true);
             actualizarBotonPorDefecto();
-            cmbCarrera.requestFocusInWindow();
+            txtNoControl.requestFocusInWindow();
+        }
+        indicador.setPaso(pasoActual);
+        if (alCambiarPaso != null)
+        {
+            alCambiarPaso.accept(pasoActual);
         }
         actualizarResumen();
     }
@@ -701,7 +821,6 @@ public class PnlAlumno extends JPanel
         String apPat = txtApPat.getText().trim();
         String apMat = txtApMat.getText().trim();
         Date fecha = dcNacimiento.getDate();
-        String noControl = txtNoControl.getText().trim();
 
         if (!ValidadorAlumno.nombreValido(nombre))
         {
@@ -722,14 +841,6 @@ public class PnlAlumno extends JPanel
         {
             marcarError(dcNacimiento, "Entre 1950 y hoy");
         }
-        if (!ValidadorAlumno.validarNumericos(noControl))
-        {
-            marcarError(txtNoControl, "Solo números");
-        } else if (original == null && controller.buscarAlumnoPorNoControl(noControl) != null)
-        {
-            marcarError(txtNoControl, "Ya está registrado");
-        }
-
         return enfocarPrimerError();
     }
 
@@ -737,7 +848,15 @@ public class PnlAlumno extends JPanel
     {
         limpiarErrores();
         String correo = txtCorreo.getText().trim();
+        String noControl = txtNoControl.getText().trim();
 
+        if (!ValidadorAlumno.validarNumericos(noControl))
+        {
+            marcarError(txtNoControl, "Solo números");
+        } else if (original == null && controller.buscarAlumnoPorNoControl(noControl) != null)
+        {
+            marcarError(txtNoControl, "Ya está registrado");
+        }
         if (ValidadorAlumno.seleccionCb(cmbCarrera.getSelectedIndex()))
         {
             marcarError(cmbCarrera, "Elige una carrera");
@@ -749,6 +868,10 @@ public class PnlAlumno extends JPanel
         if (ValidadorAlumno.promedioValido(txtPromedio.getText().trim()) == null)
         {
             marcarError(txtPromedio, "Número entre 0 y 100");
+        }
+        if (materiasMarcadas().isEmpty())
+        {
+            marcarError((JComponent) javax.swing.SwingUtilities.getAncestorOfClass(JScrollPane.class, panelMaterias), "Marca al menos una materia");
         }
 
         return enfocarPrimerError();
@@ -765,6 +888,26 @@ public class PnlAlumno extends JPanel
                 ? BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(ROJO, 2),
                         BorderFactory.createEmptyBorder(6, 8, 6, 8))
                 : BorderFactory.createLineBorder(ROJO, 2));
+    }
+
+    /** Mete el panel en un PanelAjustable para que solo se desplace hacia abajo. */
+    private static JPanel envolverAjustable(JPanel contenido)
+    {
+        PanelAjustable p = new PanelAjustable(new BorderLayout());
+        p.setOpaque(false);
+        p.add(contenido, BorderLayout.CENTER);
+        return p;
+    }
+
+    /** Quita el mensaje rojo de un solo campo en cuanto el usuario lo corrige. */
+    private void quitarError(JComponent c)
+    {
+        JLabel error = errores.get(c);
+        if (error != null && !" ".equals(error.getText()))
+        {
+            error.setText(" ");
+            c.setBorder(bordes.get(c));
+        }
     }
 
     private void limpiarErrores()
@@ -812,10 +955,11 @@ public class PnlAlumno extends JPanel
                 original == null ? "registrado" : "actualizado", alumno.getNo_control());
         if (original == null)
         {
-            JOptionPane.showMessageDialog(this,
-                    "Alumno " + alumno.getNombre() + " registrado con éxito.",
-                    "Registro exitoso", JOptionPane.INFORMATION_MESSAGE);
             limpiarFormulario();
+            // aviso dentro del formulario: no interrumpe si se registran varios seguidos
+            lblExito.setText("<html><b>" + alumno.getNombre() + "</b> quedó registrado. "
+                    + "Puedes capturar otro alumno o pulsar Cerrar.</html>");
+            lblExito.setVisible(true);
             if (alTerminar != null)
             {
                 alTerminar.accept(alumno);
@@ -910,6 +1054,83 @@ public class PnlAlumno extends JPanel
         public boolean getScrollableTracksViewportHeight()
         {
             return false;
+        }
+    }
+
+    /**
+     * Indicador de pasos: ① Datos personales ——— ② Datos académicos. El paso
+     * actual va en turquesa y el terminado lleva una palomita.
+     */
+    private static class IndicadorPasos extends JComponent
+    {
+
+        private int paso = 1;
+
+        IndicadorPasos()
+        {
+            setPreferredSize(new Dimension(400, 34));
+        }
+
+        void setPaso(int paso)
+        {
+            this.paso = paso;
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(java.awt.Graphics g0)
+        {
+            java.awt.Graphics2D g = (java.awt.Graphics2D) g0.create();
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING,
+                    java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            java.awt.Font f = Estilos.fuente(java.awt.Font.PLAIN, 20);
+            g.setFont(f);
+            java.awt.FontMetrics fm = g.getFontMetrics();
+            int d = 30, y = (getHeight() - d) / 2;
+            String t1 = "DATOS PERSONALES", t2 = "DATOS ACADÉMICOS";
+            int x1 = 0;
+            int xt1 = x1 + d + 10;
+            int x2 = getWidth() - d - 10 - fm.stringWidth(t2);
+            int xt2 = x2 + d + 10;
+            // línea entre los pasos
+            g.setColor(paso == 2 ? Estilos.AZUL_OSCURO : new java.awt.Color(0xBFD3D3));
+            g.fillRect(xt1 + fm.stringWidth(t1) + 14, getHeight() / 2 - 1,
+                    Math.max(0, x2 - 14 - (xt1 + fm.stringWidth(t1) + 14)), 2);
+            circulo(g, x1, y, d, "1", paso == 1, paso == 2);
+            circulo(g, x2, y, d, "2", paso == 2, false);
+            int ty = getHeight() / 2 + fm.getAscent() / 2 - 2;
+            g.setColor(paso == 1 ? Estilos.NEGRO : Estilos.GRIS_TEXTO);
+            g.drawString(t1, xt1, ty);
+            g.setColor(paso == 2 ? Estilos.NEGRO : Estilos.GRIS_TEXTO);
+            g.drawString(t2, xt2, ty);
+            g.dispose();
+        }
+
+        private void circulo(java.awt.Graphics2D g, int x, int y, int d, String n, boolean actual, boolean hecho)
+        {
+            g.setColor(actual ? Estilos.NARANJA : (hecho ? Estilos.AZUL_OSCURO : java.awt.Color.WHITE));
+            g.fillOval(x, y, d, d);
+            g.setColor(Estilos.NEGRO);
+            g.setStroke(new java.awt.BasicStroke(2f));
+            g.drawOval(x + 1, y + 1, d - 2, d - 2);
+            if (hecho)
+            {
+                g.setColor(java.awt.Color.WHITE);
+                g.setStroke(new java.awt.BasicStroke(3f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+                g.drawPolyline(new int[]
+                {
+                    x + 8, x + 13, x + 22
+                }, new int[]
+                {
+                    y + 15, y + 20, y + 10
+                }, 3);
+            } else
+            {
+                java.awt.FontMetrics fm = g.getFontMetrics();
+                g.setColor(actual ? Estilos.NEGRO : Estilos.GRIS_TEXTO);
+                g.drawString(n, x + (d - fm.stringWidth(n)) / 2, y + (d + fm.getAscent()) / 2 - 3);
+            }
         }
     }
 }
