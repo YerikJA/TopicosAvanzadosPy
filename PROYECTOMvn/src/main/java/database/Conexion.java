@@ -27,8 +27,14 @@ public class Conexion
         }
     }
 
+    /**
+     * Abre una conexión nueva con los datos de config.properties. Si Aiven no
+     * responde en 10 segundos, se rinde (para no dejar al usuario esperando
+     * sin fin; ver también connectTimeout en la URL).
+     */
     public static Connection obtenerConexion() throws SQLException
     {
+        DriverManager.setLoginTimeout(10);
         return DriverManager.getConnection(
                 CONFIG.getProperty("db.url"),
                 CONFIG.getProperty("db.usuario"),
