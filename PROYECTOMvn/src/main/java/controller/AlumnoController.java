@@ -1,118 +1,69 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package controller;
 
-import java.util.ArrayList;
+import database.AlumnoDAO;
+import exception.AppException;
 import java.util.List;
 import model.Alumno;
+import model.AlumnoResumen;
 import model.ItemCatalogo;
 
 /**
+ * Puente entre las ventanas y la base de datos (patrón MVC): la vista nunca
+ * habla directo con el DAO.
+ *
+ * Todos los métodos van a la base de datos, así que pueden tardar y pueden
+ * fallar (AppException). Por eso las ventanas los llaman dentro de un
+ * SwingWorker (otro hilo) y muestran e.getMessage() si algo sale mal.
  *
  * @author Luigi
  */
 public class AlumnoController
 {
 
-    private List<Alumno> alumnos = new ArrayList();
+    private final AlumnoDAO alumnoDAO = new AlumnoDAO();
 
-    public boolean agergarAlumno(Alumno alumno)
+    /** Alta. Devuelve el No. de control que generó la base de datos. */
+    public String agregarAlumno(Alumno alumno) throws AppException
     {
-        for (Alumno ob_alumno : alumnos)
-        {   // de ese numero de lista checa el anterior si es q ya existe es no control
-            if (ob_alumno.getNo_control().equals(alumno.getNo_control()))
-            {
-                return false;
-            }
-        }
-        alumnos.add(alumno);
-        return true;
+        return alumnoDAO.insertar(alumno);
     }
 
-    public List<Alumno> consultarAlumno()
+    /** Todos los alumnos (sin los dados de baja), con domicilio y materias. */
+    public List<Alumno> consultarAlumnos() throws AppException
     {
-        return alumnos;
+        return alumnoDAO.consultarAlumnos();
     }
 
-    public int obtenerPosicionAlumno(String no_control)
+    /**
+     * Qué le falta a la base (FECHA_NACIMIENTO / ESTUDIANTE_MATERIA) según la
+     * última consulta, o null si está completa.
+     */
+    public String getFaltaEnBase()
     {
-
-        for (int i = 0; i < alumnos.size(); i++)
-        {
-
-            if (alumnos.get(i).getNo_control()
-                    .equals(no_control))
-            {
-
-                return i;
-            }
-        }
-
-        return -1;
+        return alumnoDAO.getFaltaEnBase();
     }
 
-    public List<ItemCatalogo> obtenerMaterias(int posicion)
+    /** Guía B1-A: resumen de los alumnos de una carrera. */
+    public List<AlumnoResumen> consultarAlumno(int idCarrera) throws AppException
     {
-
-        return alumnos.get(posicion).getMaterias();
+        return alumnoDAO.consultarPorCarrera(idCarrera);
     }
 
-    public Alumno buscarAlumnoPorNoControl(String no_control)
+    /** Guía B1-B: materias de un alumno. */
+    public List<ItemCatalogo> consultarMaterias(String noControl) throws AppException
     {
-        for (Alumno alumno : alumnos)
-        {
-            if (alumno.getNo_control().equals(no_control))
-            {
-                return alumno;
-            }
-        }
-
-        return null;
+        return alumnoDAO.consultarMaterias(noControl);
     }
 
-    public Alumno consultaPorNoControl(String noControl)
+    /** Edición. false si el alumno ya no existe (o ya estaba dado de baja). */
+    public boolean actualizarAlumno(Alumno alumnoActualizado) throws AppException
     {
-
-        for (Alumno alumno : alumnos)
-        {//Si eslo que estoy buscado que me mande el alumno que estoy buscado
-            if (alumno.getNo_control().equals(noControl))
-            {
-                return alumno;
-            }
-        }
-        return null;
-
+        return alumnoDAO.actualizar(alumnoActualizado);
     }
 
-    public boolean darBajaAlumno(Alumno alumnoBaja)
+    /** Baja lógica. false si el alumno ya no existe (o ya estaba dado de baja). */
+    public boolean darBajaAlumno(Alumno alumnoBaja) throws AppException
     {
-        for (int i = 0; i < alumnos.size(); i++)
-        {
-            if (alumnos.get(i).getNo_control().equals(alumnoBaja.getNo_control()))
-            {
-                alumnos.remove(i);
-                return true;
-            }
-        }
-        return false;
-
+        return alumnoDAO.darBaja(alumnoBaja.getNo_control());
     }
-
-    public boolean actualizarAlumno(Alumno alumnoActualizado)
-    {
-
-        for (int i = 0; i < alumnos.size(); i++)
-        {
-            if (alumnos.get(i).getNo_control().equals(alumnoActualizado.getNo_control()))
-            {
-                alumnos.set(i, alumnoActualizado);
-                return true;
-            }
-        }
-
-        return false;
-    }
-
 }
