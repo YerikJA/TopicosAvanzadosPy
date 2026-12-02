@@ -1,21 +1,20 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package controller;
+
 import database.CatalogoDAO;
 import exception.*;
 import java.util.ArrayList;
 import java.util.*;
 import model.ItemCatalogo;
+import model.Sexo;
 
 /**
  *
  * @author Luigi
  */
-public class CatalogoController {
-    
-    private CatalogoDAO catalogoDAO= new CatalogoDAO();
+public class CatalogoController
+{
+
+    private CatalogoDAO catalogoDAO = new CatalogoDAO();
 
     public List<ItemCatalogo> obtenerCarreras() throws AppException
     {
@@ -30,5 +29,9 @@ public class CatalogoController {
         return catalogoDAO.obtenerMaterias();
     }
 
-    
+    public List<Sexo> obtenerSexos() throws AppException
+    {
+        return catalogoDAO.obtenerSexos();
+    }
+
 }
