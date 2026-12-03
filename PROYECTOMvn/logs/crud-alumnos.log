@@ -231,3 +231,5 @@ Caused by: java.net.SocketException: Se ha anulado una conexión establecida por
 2026-12-01 22:19:49 [SwingWorker-pool-1-thread-5] INFO  database.AlumnoDAO - UPDATE alumno 20260004
 2026-12-01 22:19:49 [AWT-EventQueue-0] INFO  views.DlgAlumno - Alumno 20260004 actualizado
 2026-12-01 22:32:22 [AWT-EventQueue-0] INFO  views.VtnHome - Ingreso de administrador
+2026-12-02 20:52:07 [AWT-EventQueue-0] INFO  views.VtnHome - Ingreso de administrador
+2026-12-02 22:08:11 [AWT-EventQueue-0] INFO  views.VtnHome - Ingreso de administrador
