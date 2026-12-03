@@ -99,8 +99,7 @@ public class VtnAdministrador extends javax.swing.JFrame
 
     // ---------- COMPONENTES ----------
     private final JButton btnNuevo = new JButton("Nuevo alumno");
-    private final JButton btnEditar = new JButton("Editar");
-    private final JButton btnBaja = new JButton("Dar de baja");
+    
     private final JButton btnPdf = new JButton("Reporte PDF");
     private final JButton btnRegresar = new JButton("Regresar");
 
@@ -217,7 +216,7 @@ public class VtnAdministrador extends javax.swing.JFrame
 
         for (JButton b : new JButton[]
         {
-            btnNuevo, btnEditar, btnBaja, btnPdf, btnRegresar, btnFEditar, btnFBaja, btnLimpiar
+            btnNuevo, btnPdf, btnRegresar, btnFEditar, btnFBaja, btnLimpiar
         })
         {
             if (b.getUI() instanceof javax.swing.plaf.metal.MetalButtonUI)
@@ -369,26 +368,22 @@ public class VtnAdministrador extends javax.swing.JFrame
 
         // mismos botones del proyecto: principal turquesa, normales blancos
         Estilos.estilizarBotonPrincipal(btnNuevo);
-        Estilos.estilizarBoton(btnEditar);
-        Estilos.estilizarBoton(btnBaja);
+        
         Estilos.estilizarBoton(btnPdf);
         Estilos.estilizarBoton(btnRegresar);
         for (JButton b : new JButton[]
         {
-            btnNuevo, btnEditar, btnBaja, btnPdf, btnRegresar
+            btnNuevo, btnPdf, btnRegresar
         })
         {
             compactar(b, 20);
         }
         Estilos.icono(btnNuevo, FontAwesomeSolid.USER_PLUS, 18);
-        Estilos.icono(btnEditar, FontAwesomeSolid.PENCIL_ALT, 18);
-        Estilos.icono(btnBaja, FontAwesomeSolid.TRASH, 18);
+        
         Estilos.icono(btnPdf, FontAwesomeSolid.FILE_PDF, 18);
         Estilos.icono(btnRegresar, FontAwesomeSolid.ARROW_LEFT, 18);
 
         btnNuevo.setToolTipText("Registrar un alumno nuevo (Ctrl+N)");
-        btnEditar.setToolTipText("Editar al alumno elegido en la tabla (también: doble clic o Enter)");
-        btnBaja.setToolTipText("Dar de baja al alumno elegido en la tabla (también: tecla Supr)");
         btnPdf.setToolTipText("Generar PDF con los alumnos que se ven en la tabla");
 
         // Los botones NUNCA se apagan: si falta algo (elegir un alumno, que carguen
@@ -404,26 +399,14 @@ public class VtnAdministrador extends javax.swing.JFrame
                 despuesDeSalirDelFormulario(this::nuevoAlumno);
             }
         });
-        btnEditar.addActionListener(e ->
-        {
-            if (formularioActual instanceof PnlEdicion)
-            {
-                formularioActual.enfocar(); // ya se está editando
-            } else
-            {
-                despuesDeSalirDelFormulario(this::editarSeleccionado);
-            }
-        });
-        btnBaja.addActionListener(e -> despuesDeSalirDelFormulario(this::darBajaSeleccionado));
+        
         btnPdf.addActionListener(e -> despuesDeSalirDelFormulario(this::generarReportePdf));
         btnRegresar.addActionListener(e -> despuesDeSalirDelFormulario(this::regresar));
 
         // grupos: [Nuevo] | [Editar, Dar de baja]  ...  [Reporte PDF, Regresar]
         izq.add(btnNuevo);
         izq.add(separadorVertical());
-        izq.add(btnEditar);
-        izq.add(btnBaja);
-
+        
         JPanel der = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         der.setOpaque(false);
         der.add(btnPdf);

@@ -233,3 +233,8 @@ Caused by: java.net.SocketException: Se ha anulado una conexión establecida por
 2026-12-01 22:32:22 [AWT-EventQueue-0] INFO  views.VtnHome - Ingreso de administrador
 2026-12-02 20:52:07 [AWT-EventQueue-0] INFO  views.VtnHome - Ingreso de administrador
 2026-12-02 22:08:11 [AWT-EventQueue-0] INFO  views.VtnHome - Ingreso de administrador
+2026-12-02 22:40:16 [AWT-EventQueue-0] INFO  views.VtnHome - Ingreso de administrador
+2026-12-02 22:40:27 [AWT-EventQueue-0] INFO  v.VtnAdministrador - PDF generado en C:\Users\Luigi\Documents\ReporteAlumnos_2026-12-02_2240.pdf
+2026-12-02 22:40:44 [SwingWorker-pool-1-thread-3] INFO  database.AlumnoDAO - BAJA alumno 20260007: true
+2026-12-02 22:40:44 [AWT-EventQueue-0] INFO  v.VtnAdministrador - Alumno con No. Control 20260007 dado de baja
+2026-12-02 22:40:47 [AWT-EventQueue-0] INFO  views.VtnHome - Ingreso de administrador
