@@ -2,7 +2,6 @@ package model;
 
 /**
  * Domicilio del alumno (tabla DOMICILIOS): calle con número y código postal.
- * Municipio y colonia no se guardan porque se deducen del código postal.
  */
 public class Domicilio
 {

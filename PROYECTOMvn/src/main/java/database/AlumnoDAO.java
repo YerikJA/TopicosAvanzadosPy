@@ -22,26 +22,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * CRUD de alumnos sobre el script del equipo (sql/Script_U3_Azul_OK_2.sql).
- *
- * SIN procedimientos almacenados: cada operación es SQL normal con
- * PreparedStatement. Las que tocan varias tablas (alta y edición) van en una
- * TRANSACCIÓN: si algo falla se hace rollback y no queda nada a medias.
- *
- * 1) SELECT ..... consultarPorCarrera, consultarMaterias, consultarAlumnos
- * 2) INSERT ..... insertar (ESTUDIANTES + DOMICILIOS + ESTUDIANTE_MATERIA)
- * 3) UPDATE ..... actualizar (mismas 3 tablas)
- * 4) DELETE ..... darBaja (baja LÓGICA: ID_ESTATUS = 'BA')
- *
- * Notas:
- * - Base: MySQL 8.4 en Aiven.
- * - NO_CONTROL es INT AUTO_INCREMENT: MySQL lo genera; Java lo recupera con
- * getGeneratedKeys().
- * - Las fechas se mandan como LocalDate (setObject) para que el conector no
- * las mueva un día por la zona horaria del servidor.
- * - Estos métodos tardan (van a la red), por eso las ventanas los llaman
- * dentro de un SwingWorker y no en el hilo de la interfaz.
- *
+ * CRUD de alumnos sobre el script del equipo 
  * @author yerik
  */
 public class AlumnoDAO
@@ -49,12 +30,7 @@ public class AlumnoDAO
 
     private static final Logger log = LoggerFactory.getLogger(AlumnoDAO.class);
 
-    /**
-     * Si la base aún no tiene FECHA_NACIMIENTO o ESTUDIANTE_MATERIA (no se ha
-     * ejecutado sql/Complemento_BD_existente.sql), aquí queda qué falta. Así
-     * los alumnos SE VEN igual, y solo alta/edición piden actualizar la base.
-     * null = la base está completa.
-     */
+    
     private String faltaEnBase = null;
 
     public String getFaltaEnBase()
@@ -62,7 +38,7 @@ public class AlumnoDAO
         return faltaEnBase;
     }
 
-    /** Revisa (con los metadatos de la conexión) si existen la columna y la tabla nuevas. */
+    /** Revisa si existen la columna y la tabla nuevas. */
     private void revisarBase(Connection con) throws SQLException
     {
         DatabaseMetaData md = con.getMetaData();
@@ -102,7 +78,7 @@ public class AlumnoDAO
     // 1) SELECT
     // =====================================================================
 
-    /** Guía B1-A: alumnos de una carrera (sin los dados de baja). */
+
     public List<AlumnoResumen> consultarPorCarrera(int idCarrera) throws AppException
     {
         List<AlumnoResumen> lista = new ArrayList<>();
@@ -134,7 +110,7 @@ public class AlumnoDAO
         return lista;
     }
 
-    /** Guía B1-B: materias que cursa un alumno. */
+
     public List<ItemCatalogo> consultarMaterias(String noControl) throws AppException
     {
         List<ItemCatalogo> materias = new ArrayList<>();
@@ -162,11 +138,7 @@ public class AlumnoDAO
         return materias;
     }
 
-    /**
-     * Para la ventana: todos los alumnos (sin bajas) con TODO lo que muestran
-     * la tabla y la ficha (sexo, carrera, domicilio, materias...). Son 2
-     * consultas en total, no una por alumno.
-     */
+    
     public List<Alumno> consultarAlumnos() throws AppException
     {
         String sqlMaterias = "SELECT EM.NO_CONTROL, M.ID_MATERIA, M.MATERIA "
@@ -242,11 +214,7 @@ public class AlumnoDAO
     // 2) INSERT
     // =====================================================================
 
-    /**
-     * Guía C3: estudiante + domicilio + materias en UNA transacción.
-     *
-     * @return el No. de control que generó MySQL.
-     */
+    
     public String insertar(Alumno alumno) throws AppException
     {
         String sqlEstudiante = "INSERT INTO ESTUDIANTES "
@@ -308,8 +276,6 @@ public class AlumnoDAO
      * Actualiza datos, domicilio y materias (el No. de control NO se cambia:
      * es la llave). Las materias se reemplazan: se borran las que tenía y se
      * insertan las marcadas. Todo en una transacción.
-     *
-     * @return false si no existe ese alumno (o ya está dado de baja).
      */
     public boolean actualizar(Alumno alumno) throws AppException
     {
@@ -374,13 +340,7 @@ public class AlumnoDAO
     // 4) DELETE  (baja LÓGICA)
     // =====================================================================
 
-    /**
-     * Da de baja al alumno: ID_ESTATUS = 'BA'. No se borra nada; así se
-     * conserva su historial (materias, domicilio) y su No. de control no se
-     * reutiliza.
-     *
-     * @return false si no existe o ya estaba dado de baja.
-     */
+   
     public boolean darBaja(String noControl) throws AppException
     {
         String sql = "UPDATE ESTUDIANTES SET ID_ESTATUS = 'BA' "

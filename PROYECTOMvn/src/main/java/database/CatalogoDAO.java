@@ -12,12 +12,7 @@ import exception.*;
 import model.ItemCatalogo;
 import model.Sexo;
 
-/**
- * Catálogos que llenan los combos y casillas (carreras, materias y sexos).
- * Solo trae los activos ('AC').
- *
- * @author PC
- */
+
 public class CatalogoDAO
 {
 
@@ -66,7 +61,7 @@ public class CatalogoDAO
         return materias;
     }
 
-    /** CAT_SEXOS no tiene estatus: se traen todos. */
+
     public List<Sexo> obtenerSexos() throws AppException
     {
         List<Sexo> sexos = new ArrayList<>();

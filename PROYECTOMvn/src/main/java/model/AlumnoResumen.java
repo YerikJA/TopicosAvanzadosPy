@@ -1,7 +1,6 @@
 package model;
 
 /**
- * Datos cortos de un alumno para la consulta por carrera (guía B1-A).
  *
  * @author yerik
  */

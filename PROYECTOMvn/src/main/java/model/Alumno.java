@@ -4,15 +4,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
-/**
- * Un alumno completo, tal como lo guarda la tabla ESTUDIANTES (más su
- * domicilio y sus materias).
- *
- * - El No. de control lo genera MySQL (AUTO_INCREMENT): en un alumno nuevo va en
- * null hasta que se guarda.
- * - El promedio va de 0 a 10, igual que en la tabla.
- * - El apellido materno es opcional (puede ser null).
- */
+
 public class Alumno
 {
 
