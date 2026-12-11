@@ -3,45 +3,16 @@ package views;
 import controller.AlumnoController;
 import estilos.Estilos;
 import exception.AppException;
-import java.awt.BorderLayout;
-import java.awt.Component;
-import java.awt.Cursor;
-import java.awt.Dimension;
-import java.awt.KeyboardFocusManager;
-import java.awt.Rectangle;
+import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.beans.PropertyChangeListener;
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
+import java.util.List; // java.awt también tiene una List
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
-import javax.swing.BorderFactory;
-import javax.swing.DefaultComboBoxModel;
-import javax.swing.JButton;
-import javax.swing.JCheckBox;
-import javax.swing.JComboBox;
-import javax.swing.JComponent;
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.JTextField;
-import javax.swing.KeyStroke;
-import javax.swing.SwingUtilities;
-import javax.swing.SwingWorker;
-import javax.swing.border.Border;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
-import model.Alumno;
-import model.Domicilio;
-import model.ItemCatalogo;
-import model.Sexo;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import javax.swing.*;
+import model.*;
+import org.slf4j.*;
 import validaciones.ValidadorAlumno;
 
 /**
@@ -50,7 +21,7 @@ import validaciones.ValidadorAlumno;
  * derecha sigue mostrando cómo está guardado el alumno, para comparar.
  *
  * El diseño está en PnlEdicion.form (ábrelo con el diseñador de NetBeans). Los
- * campos se crean ahí; después prepararCampos() les pone estilo, las
+ * campos se crean ahí; después VtnAdministrador.prepararCampos() pone las
  * opciones de los combos y las casillas de materias.
  *
  * Cómo ayuda al usuario:
@@ -71,18 +42,11 @@ public class PnlEdicion extends javax.swing.JPanel
 
     private static final Logger log = LoggerFactory.getLogger(PnlEdicion.class);
 
-    private static final ItemCatalogo ELIGE_CARRERA = new ItemCatalogo(0, "Elige una carrera");
-    private static final Sexo ELIGE_SEXO = new Sexo("", "Elige una opción");
     private static final java.awt.Color AMBAR = new java.awt.Color(0xC27C0E); // campos que cambiaron
 
     private final AlumnoController controller;
     private final Alumno original;
-    // casillas de materias (salen del catálogo, por eso se crean en código)
-    private final List<JCheckBox> chkMaterias = new ArrayList<>();
-    // mensaje de error y borde original de cada campo
-    private final Map<JComponent, JLabel> errores = new LinkedHashMap<>();
-    private final Map<JComponent, Border> bordes = new LinkedHashMap<>();
-    private final Map<JComponent, JLabel> titulos = new LinkedHashMap<>(); // para marcar en ámbar lo que cambió
+    private final JComponent[] campos;          // los 12 campos (para limpiar, bloquear, etc.)
     private final Consumer<Alumno> alTerminar;
     private boolean guardando = false;
 
@@ -102,24 +66,30 @@ public class PnlEdicion extends javax.swing.JPanel
         this.original = original;
         this.alTerminar = alTerminar;
         initComponents();
-        prepararCampos(carreras, materias, sexos);
+        VtnAdministrador.prepararCampos(dcNacimiento, cmbSexo, cmbCarrera, panelMaterias, sexos, carreras, materias);
+        // los 12 campos, de arriba a abajo
+        campos = new JComponent[]
+        {
+            txtNombre, txtApPat, txtApMat, dcNacimiento, cmbSexo, txtCorreo,
+            txtCalle, txtCp, cmbCarrera, cmbSemestre, txtPromedio, spMaterias
+        };
 
         lblTitulo.setText("EDITANDO A " + original.getNombre());
         lblSub.setText("No. de control " + original.getNo_control() + "  ·  este número no se puede cambiar");
 
         // cada celda del .form: título, campo y mensaje de error
-        registrar(pnlCeldaNombre, lblTitNombre, txtNombre, lblErrNombre);
-        registrar(pnlCeldaNacimiento, lblTitNacimiento, dcNacimiento, lblErrNacimiento);
-        registrar(pnlCeldaApPat, lblTitApPat, txtApPat, lblErrApPat);
-        registrar(pnlCeldaApMat, lblTitApMat, txtApMat, lblErrApMat);
-        registrar(pnlCeldaSexo, lblTitSexo, cmbSexo, lblErrSexo);
-        registrar(pnlCeldaCorreo, lblTitCorreo, txtCorreo, lblErrCorreo);
-        registrar(pnlCeldaCalle, lblTitCalle, txtCalle, lblErrCalle);
-        registrar(pnlCeldaCp, lblTitCp, txtCp, lblErrCp);
-        registrar(pnlCeldaCarrera, lblTitCarrera, cmbCarrera, lblErrCarrera);
-        registrar(pnlCeldaSemestre, lblTitSemestre, cmbSemestre, lblErrSemestre);
-        registrar(pnlCeldaPromedio, lblTitPromedio, txtPromedio, lblErrPromedio);
-        registrar(pnlCeldaMaterias, lblTitMaterias, spMaterias, lblErrMaterias);
+        VtnAdministrador.registrar(pnlCeldaNombre, lblTitNombre, txtNombre, lblErrNombre);
+        VtnAdministrador.registrar(pnlCeldaNacimiento, lblTitNacimiento, dcNacimiento, lblErrNacimiento);
+        VtnAdministrador.registrar(pnlCeldaApPat, lblTitApPat, txtApPat, lblErrApPat);
+        VtnAdministrador.registrar(pnlCeldaApMat, lblTitApMat, txtApMat, lblErrApMat);
+        VtnAdministrador.registrar(pnlCeldaSexo, lblTitSexo, cmbSexo, lblErrSexo);
+        VtnAdministrador.registrar(pnlCeldaCorreo, lblTitCorreo, txtCorreo, lblErrCorreo);
+        VtnAdministrador.registrar(pnlCeldaCalle, lblTitCalle, txtCalle, lblErrCalle);
+        VtnAdministrador.registrar(pnlCeldaCp, lblTitCp, txtCp, lblErrCp);
+        VtnAdministrador.registrar(pnlCeldaCarrera, lblTitCarrera, cmbCarrera, lblErrCarrera);
+        VtnAdministrador.registrar(pnlCeldaSemestre, lblTitSemestre, cmbSemestre, lblErrSemestre);
+        VtnAdministrador.registrar(pnlCeldaPromedio, lblTitPromedio, txtPromedio, lblErrPromedio);
+        VtnAdministrador.registrar(pnlCeldaMaterias, lblTitMaterias, spMaterias, lblErrMaterias);
 
         // Esc cancela mientras el cursor esté dentro del panel
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
@@ -127,7 +97,7 @@ public class PnlEdicion extends javax.swing.JPanel
         getActionMap().put("cancelar", VtnAdministrador.accion(this::pedirCerrar));
 
         llenar(original);
-        alCambiar(this::actualizarResumen);
+        VtnAdministrador.alCambiar(campos, this::actualizarResumen);
         actualizarResumen();
     }
 
@@ -160,103 +130,8 @@ public class PnlEdicion extends javax.swing.JPanel
     }
 
     // ==================================================================
-    // CAMPOS: estilo, leer, errores en rojo
+    // CAMPOS (lo que comparten los dos paneles está en VtnAdministrador)
     // ==================================================================
-    /**
-     * Lo que el .form no puede hacer: opciones de sexo y carrera (llegan del
-     * catálogo), casillas de materias y el interior del calendario. Va después
-     * de initComponents() (el estilo de cada campo ya está en el .form).
-     */
-    private void prepararCampos(List<ItemCatalogo> carreras, List<ItemCatalogo> materias, List<Sexo> sexos)
-    {
-        // ---- fecha: lo de adentro del calendario (el .form no llega ahí) ----
-        for (Component c : dcNacimiento.getComponents())
-        {
-            if (c instanceof JTextField)
-            {
-                c.setFont(VtnAdministrador.TEXTO); // la fuente de títulos cortaba la fecha
-                ((JTextField) c).setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 8));
-            } else if (c instanceof JButton)
-            {
-                // botón del calendario dentro del borde, separado por una línea
-                JButton b = (JButton) c;
-                b.setBorder(BorderFactory.createMatteBorder(0, 2, 0, 0, Estilos.NEGRO));
-                b.setPreferredSize(new Dimension(40, 36)); // 4 menos que el campo
-                b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-                b.setToolTipText("Abrir calendario");
-            }
-        }
-
-        // ---- sexo y carrera: las opciones llegan del catálogo ----
-        DefaultComboBoxModel<Sexo> mSexo = new DefaultComboBoxModel<>();
-        mSexo.addElement(ELIGE_SEXO);
-        if (sexos != null)
-        {
-            for (Sexo s : sexos)
-            {
-                mSexo.addElement(s);
-            }
-        }
-        cmbSexo.setModel(mSexo);
-
-        DefaultComboBoxModel<ItemCatalogo> mCarreras = new DefaultComboBoxModel<>();
-        mCarreras.addElement(ELIGE_CARRERA);
-        if (carreras != null)
-        {
-            for (ItemCatalogo c : carreras)
-            {
-                mCarreras.addElement(c);
-            }
-        }
-        cmbCarrera.setModel(mCarreras);
-
-        // ---- materias: una casilla por materia del catálogo, en 2 columnas ----
-        if (materias != null)
-        {
-            for (ItemCatalogo m : materias)
-            {
-                JCheckBox chk = new JCheckBox(m.getNombre());
-                chk.putClientProperty("materia", m);
-                chk.setOpaque(false);
-                chk.setFont(VtnAdministrador.TEXTO);
-                chk.setForeground(Estilos.NEGRO);
-                chk.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-                chkMaterias.add(chk);
-                panelMaterias.add(chk);
-            }
-        }
-        if (chkMaterias.isEmpty())
-        {
-            JLabel sin = new JLabel("  No hay materias activas en el catálogo.");
-            sin.setFont(VtnAdministrador.TEXTO);
-            sin.setForeground(Estilos.GRIS_TEXTO);
-            pnlMateriasFondo.add(sin, BorderLayout.CENTER);
-        }
-    }
-
-    /**
-     * Conecta una celda del .form: título arriba, campo en medio y, abajo, la
-     * etiqueta del mensaje rojo.
-     */
-    private void registrar(JPanel celda, JLabel titulo, JComponent c, JLabel error)
-    {
-        // ancho base pequeño: así dos celdas en la misma fila miden lo mismo
-        int alto = celda.getPreferredSize().height;
-        celda.setPreferredSize(new Dimension(100, alto));
-        celda.setMinimumSize(new Dimension(100, alto));
-        errores.put(c, error);
-        bordes.put(c, c.getBorder());
-        titulos.put(c, titulo);
-    }
-
-    private JTextField[] textos()
-    {
-        return new JTextField[]
-        {
-            txtNombre, txtApPat, txtApMat, txtCorreo, txtCalle, txtCp, txtPromedio
-        };
-    }
-
 
     /**
      * Arma el alumno con lo capturado (nombres y calle en MAYÚSCULAS, correo
@@ -276,152 +151,9 @@ public class PnlEdicion extends javax.swing.JPanel
                 cmbSemestre.getSelectedIndex(),
                 ValidadorAlumno.promedioValido(txtPromedio.getText()),
                 dcNacimiento.getDate(),
-                materiasMarcadas(),
+                VtnAdministrador.materiasMarcadas(spMaterias),
                 new Domicilio(VtnAdministrador.limpio(txtCalle.getText()).toUpperCase(), txtCp.getText().trim()));
     }
-
-
-    private List<ItemCatalogo> materiasMarcadas()
-    {
-        List<ItemCatalogo> marcadas = new ArrayList<>();
-        for (JCheckBox chk : chkMaterias)
-        {
-            if (chk.isSelected())
-            {
-                marcadas.add((ItemCatalogo) chk.getClientProperty("materia"));
-            }
-        }
-        return marcadas;
-    }
-
-
-    /** Bloquea o desbloquea todos los campos (mientras se guarda). */
-    private void setHabilitado(boolean si)
-    {
-        for (JComponent c : new JComponent[]
-        {
-            txtNombre, txtApPat, txtApMat, dcNacimiento, cmbSexo, txtCorreo,
-            txtCalle, txtCp, cmbCarrera, cmbSemestre, txtPromedio
-        })
-        {
-            c.setEnabled(si);
-        }
-        for (JCheckBox chk : chkMaterias)
-        {
-            chk.setEnabled(si);
-        }
-    }
-
-
-    /** Ejecuta "r" cada vez que el usuario cambia cualquier campo. */
-    private void alCambiar(Runnable r)
-    {
-        for (JTextField t : textos())
-        {
-            t.getDocument().addDocumentListener(new DocumentListener()
-            {
-                @Override
-                public void insertUpdate(DocumentEvent e)
-                {
-                    quitarError(t);
-                    r.run();
-                }
-
-                @Override
-                public void removeUpdate(DocumentEvent e)
-                {
-                    quitarError(t);
-                    r.run();
-                }
-
-                @Override
-                public void changedUpdate(DocumentEvent e)
-                {
-                }
-            });
-        }
-        for (JComboBox<?> c : new JComboBox<?>[]
-        {
-            cmbSexo, cmbCarrera, cmbSemestre
-        })
-        {
-            c.addActionListener(e ->
-            {
-                quitarError(c);
-                r.run();
-            });
-        }
-        dcNacimiento.addPropertyChangeListener("date", e ->
-        {
-            quitarError(dcNacimiento);
-            r.run();
-        });
-        for (JCheckBox chk : chkMaterias)
-        {
-            chk.addActionListener(e ->
-            {
-                quitarError(spMaterias);
-                r.run();
-            });
-        }
-    }
-
-
-    /**
-     * Marca un campo en rojo con su mensaje y le pone el cursor (también sirve
-     * para errores de la BD).
-     */
-    private void marcarError(JComponent c, String msg)
-    {
-        JLabel l = errores.get(c);
-        if (l != null)
-        {
-            l.setText(msg);
-            Estilos.icono(l, org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.EXCLAMATION_CIRCLE, 12);
-            // baja la pantalla hasta la celda (título, campo y mensaje) para que se vea
-            if (l.getParent() instanceof JComponent celda)
-            {
-                celda.scrollRectToVisible(new java.awt.Rectangle(celda.getSize()));
-            }
-        }
-        c.setBorder(c instanceof JTextField
-                ? BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(VtnAdministrador.ROJO, 2),
-                        BorderFactory.createEmptyBorder(6, 8, 6, 8))
-                : BorderFactory.createLineBorder(VtnAdministrador.ROJO, 2));
-        if (c == dcNacimiento)
-        {
-            dcNacimiento.getDateEditor().getUiComponent().requestFocusInWindow();
-        } else if (c == spMaterias && !chkMaterias.isEmpty())
-        {
-            chkMaterias.get(0).requestFocusInWindow();
-        } else
-        {
-            c.requestFocusInWindow();
-        }
-    }
-
-
-    /** Quita el mensaje rojo de un solo campo en cuanto el usuario lo corrige. */
-    private void quitarError(JComponent c)
-    {
-        JLabel error = errores.get(c);
-        if (error != null && !" ".equals(error.getText()))
-        {
-            error.setText(" ");
-            error.setIcon(null);
-            c.setBorder(bordes.get(c));
-        }
-    }
-
-
-    private void limpiarErrores()
-    {
-        for (JComponent c : errores.keySet())
-        {
-            quitarError(c);
-        }
-    }
-
 
     // ==================================================================
     // LLENAR / LEER
@@ -442,13 +174,12 @@ public class PnlEdicion extends javax.swing.JPanel
         txtPromedio.setText(VtnAdministrador.formatoPromedio(a.getPromedio()));
 
         List<String> suyas = VtnAdministrador.nombresMaterias(a.getMaterias());
-        for (JCheckBox chk : chkMaterias)
+        for (JCheckBox chk : VtnAdministrador.casillas(spMaterias))
         {
             chk.setSelected(suyas.contains(chk.getText()));
         }
-        limpiarErrores();
+        VtnAdministrador.limpiarErrores(campos);
     }
-
 
     /** Selecciona el elemento; si ya no está en el catálogo, lo agrega. */
     private static <T> void seleccionar(JComboBox<T> combo, T valor)
@@ -464,7 +195,6 @@ public class PnlEdicion extends javax.swing.JPanel
         }
         combo.setSelectedItem(valor);
     }
-
 
     /**
      * Lista de campos que cambiaron respecto al alumno original. Además pinta
@@ -496,11 +226,10 @@ public class PnlEdicion extends javax.swing.JPanel
         marcar(txtPromedio, prom == null || Math.abs(prom - o.getPromedio()) > 0.001, c, "Promedio",
                 VtnAdministrador.formatoPromedio(o.getPromedio()));
         boolean materiasCambiaron = !new HashSet<>(VtnAdministrador.nombresMaterias(o.getMaterias()))
-                .equals(new HashSet<>(VtnAdministrador.nombresMaterias(materiasMarcadas())));
+                .equals(new HashSet<>(VtnAdministrador.nombresMaterias(VtnAdministrador.materiasMarcadas(spMaterias))));
         marcar(spMaterias, materiasCambiaron, c, "Materias", null); // la lista anterior se ve en la ficha
         return c;
     }
-
 
     /**
      * Pinta el título del campo en ámbar si cambió, con lo que tenía antes:
@@ -509,7 +238,7 @@ public class PnlEdicion extends javax.swing.JPanel
      */
     private void marcar(JComponent campo, boolean cambio, List<String> lista, String nombre, String antes)
     {
-        JLabel t = titulos.get(campo);
+        JLabel t = (JLabel) campo.getClientProperty("titulo");
         if (t != null)
         {
             String base = (String) t.getClientProperty("textoBase");
@@ -535,13 +264,11 @@ public class PnlEdicion extends javax.swing.JPanel
         }
     }
 
-
     /** Compara sin importar mayúsculas ni espacios de sobra. */
     private static boolean igual(String guardado, String escrito)
     {
         return VtnAdministrador.limpio(guardado).equalsIgnoreCase(VtnAdministrador.limpio(escrito));
     }
-
 
     private static boolean mismoDia(Date a, Date b)
     {
@@ -1118,7 +845,7 @@ public class PnlEdicion extends javax.swing.JPanel
 
         panelMaterias.setBackground(estilos.Estilos.CREMA_CLARO);
         panelMaterias.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 12, 10, 12));
-        // las casillas de materias se agregan en prepararCampos() (salen del catálogo)
+        // las casillas de materias se agregan en VtnAdministrador.prepararCampos() (salen del catálogo)
         panelMaterias.setLayout(new java.awt.GridLayout(0, 2, 12, 6));
         pnlMateriasFondo.add(panelMaterias, java.awt.BorderLayout.NORTH);
 
@@ -1254,7 +981,7 @@ public class PnlEdicion extends javax.swing.JPanel
             return;
         }
         // de arriba hacia abajo; se detiene en el primer error (el cursor va ahí)
-        limpiarErrores();
+        VtnAdministrador.limpiarErrores(campos);
         String nombre = VtnAdministrador.limpio(txtNombre.getText());
         String apPat = VtnAdministrador.limpio(txtApPat.getText());
         String apMat = VtnAdministrador.limpio(txtApMat.getText());
@@ -1263,77 +990,77 @@ public class PnlEdicion extends javax.swing.JPanel
 
         if (ValidadorAlumno.esVacio(nombre))
         {
-            marcarError(txtNombre, "Escribe el nombre (solo letras)");
+            VtnAdministrador.marcarError(txtNombre, "Escribe el nombre (solo letras)");
             return;
         }
         if (!ValidadorAlumno.nombreValido(nombre))
         {
-            marcarError(txtNombre, "Solo letras y espacios (sin números ni signos)");
+            VtnAdministrador.marcarError(txtNombre, "Solo letras y espacios (sin números ni signos)");
             return;
         }
         if (!ValidadorAlumno.largoValido(nombre, 50))
         {
-            marcarError(txtNombre, "Máximo 50 letras");
+            VtnAdministrador.marcarError(txtNombre, "Máximo 50 letras");
             return;
         }
         if (ValidadorAlumno.esVacio(apPat))
         {
-            marcarError(txtApPat, "Escribe el apellido paterno (solo letras)");
+            VtnAdministrador.marcarError(txtApPat, "Escribe el apellido paterno (solo letras)");
             return;
         }
         if (!ValidadorAlumno.nombreValido(apPat))
         {
-            marcarError(txtApPat, "Solo letras y espacios (sin números ni signos)");
+            VtnAdministrador.marcarError(txtApPat, "Solo letras y espacios (sin números ni signos)");
             return;
         }
         if (!ValidadorAlumno.largoValido(apPat, 50))
         {
-            marcarError(txtApPat, "Máximo 50 letras");
+            VtnAdministrador.marcarError(txtApPat, "Máximo 50 letras");
             return;
         }
         if (!ValidadorAlumno.esVacio(apMat) && !ValidadorAlumno.nombreValido(apMat))
         {
-            marcarError(txtApMat, "Solo letras y espacios (sin números ni signos)");
+            VtnAdministrador.marcarError(txtApMat, "Solo letras y espacios (sin números ni signos)");
             return;
         }
         if (!ValidadorAlumno.largoValido(apMat, 50))
         {
-            marcarError(txtApMat, "Máximo 50 letras");
+            VtnAdministrador.marcarError(txtApMat, "Máximo 50 letras");
             return;
         }
         if (ValidadorAlumno.fechaVacia(fecha))
         {
-            marcarError(dcNacimiento, "Elige la fecha en el calendario");
+            VtnAdministrador.marcarError(dcNacimiento, "Elige la fecha en el calendario");
             return;
         }
         if (ValidadorAlumno.fechaFutura(fecha))
         {
-            marcarError(dcNacimiento, "La fecha no puede ser después de hoy");
+            VtnAdministrador.marcarError(dcNacimiento, "La fecha no puede ser después de hoy");
             return;
         }
         if (ValidadorAlumno.fechaPasada(fecha))
         {
-            marcarError(dcNacimiento, "Revisa el año (debe ser después de 1950)");
+            VtnAdministrador.marcarError(dcNacimiento, "Revisa el año (debe ser después de 1950)");
             return;
         }
         if (ValidadorAlumno.muyJoven(fecha))
         {
-            marcarError(dcNacimiento, "Debe tener al menos " + ValidadorAlumno.EDAD_MINIMA + " años");
+            VtnAdministrador.marcarError(dcNacimiento, "Debe tener al menos " + ValidadorAlumno.EDAD_MINIMA + " años");
             return;
         }
         if (ValidadorAlumno.seleccionCb(cmbSexo.getSelectedIndex()))
         {
-            marcarError(cmbSexo, "Elige una opción de la lista");
+            VtnAdministrador.marcarError(cmbSexo, "Elige una opción de la lista");
             return;
         }
         if (ValidadorAlumno.esVacio(correo))
         {
-            marcarError(txtCorreo, "Escribe el correo del alumno");
+            VtnAdministrador.marcarError(txtCorreo, "Escribe el correo del alumno");
             return;
         }
         if (!ValidadorAlumno.correoValido(correo) || !ValidadorAlumno.largoValido(correo, 100))
         {
-            marcarError(txtCorreo, "Así no es un correo. Ejemplo: luis.estrada@gmail.com");
+            VtnAdministrador.marcarError(txtCorreo, "Así no es un correo. Ejemplo: luis.estrada@gmail.com");
             return;
         }
         String calle = VtnAdministrador.limpio(txtCalle.getText());
@@ -1341,54 +1068,54 @@ public class PnlEdicion extends javax.swing.JPanel
 
         if (ValidadorAlumno.esVacio(calle))
         {
-            marcarError(txtCalle, "Escribe la calle y el número de la casa");
+            VtnAdministrador.marcarError(txtCalle, "Escribe la calle y el número de la casa");
             return;
         }
         if (!ValidadorAlumno.largoValido(calle, 100))
         {
-            marcarError(txtCalle, "Máximo 100 caracteres");
+            VtnAdministrador.marcarError(txtCalle, "Máximo 100 caracteres");
             return;
         }
         if (!ValidadorAlumno.calleConNumero(calle))
         {
-            marcarError(txtCalle, "Falta el número de la casa (ej. Av. Reforma 123, o S/N)");
+            VtnAdministrador.marcarError(txtCalle, "Falta el número de la casa (ej. Av. Reforma 123, o S/N)");
             return;
         }
         if (ValidadorAlumno.esVacio(cp))
         {
-            marcarError(txtCp, "Escribe el código postal");
+            VtnAdministrador.marcarError(txtCp, "Escribe el código postal");
             return;
         }
         if (!ValidadorAlumno.codigoPostalValido(cp))
         {
-            marcarError(txtCp, "Deben ser 5 números (llevas " + cp.length() + ")");
+            VtnAdministrador.marcarError(txtCp, "Deben ser 5 números (llevas " + cp.length() + ")");
             return;
         }
         String promedio = txtPromedio.getText();
 
         if (ValidadorAlumno.seleccionCb(cmbCarrera.getSelectedIndex()))
         {
-            marcarError(cmbCarrera, "Elige una carrera de la lista");
+            VtnAdministrador.marcarError(cmbCarrera, "Elige una carrera de la lista");
             return;
         }
         if (ValidadorAlumno.seleccionCb(cmbSemestre.getSelectedIndex()))
         {
-            marcarError(cmbSemestre, "Elige el semestre que cursa");
+            VtnAdministrador.marcarError(cmbSemestre, "Elige el semestre que cursa");
             return;
         }
         if (ValidadorAlumno.esVacio(promedio))
         {
-            marcarError(txtPromedio, "Escribe el promedio");
+            VtnAdministrador.marcarError(txtPromedio, "Escribe el promedio");
             return;
         }
         if (ValidadorAlumno.promedioValido(promedio) == null)
         {
-            marcarError(txtPromedio, "Debe ser un número de 0 a 10 (ej. 8.5)");
+            VtnAdministrador.marcarError(txtPromedio, "Debe ser un número de 0 a 10 (ej. 8.5)");
             return;
         }
-        if (ValidadorAlumno.materiasVacias(materiasMarcadas()))
+        if (ValidadorAlumno.materiasVacias(VtnAdministrador.materiasMarcadas(spMaterias)))
         {
-            marcarError(spMaterias, "Marca al menos una materia");
+            VtnAdministrador.marcarError(spMaterias, "Marca al menos una materia");
             return;
         }
 
@@ -1433,8 +1160,7 @@ public class PnlEdicion extends javax.swing.JPanel
                     log.error("Error al actualizar alumno", e);
                     if (msg.toLowerCase().contains("correo"))
                     {
-                        marcarError(txtCorreo, msg);
-                        txtCorreo.requestFocusInWindow();
+                        VtnAdministrador.marcarError(txtCorreo, msg); // también le pone el cursor
                         lblResumen.setText("<html><font color='#B42318'><b>No se guardó:</b></font> " + msg + "</html>");
                     } else
                     {
@@ -1494,7 +1220,7 @@ public class PnlEdicion extends javax.swing.JPanel
     private void ocupado(boolean si)
     {
         guardando = si;
-        setHabilitado(!si);
+        VtnAdministrador.habilitar(campos, !si);
         btnCancelar.setEnabled(!si);
         btnRestablecer.setEnabled(!si);
         btnGuardar.setEnabled(!si);

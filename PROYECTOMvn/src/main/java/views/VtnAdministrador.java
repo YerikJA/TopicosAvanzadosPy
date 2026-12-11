@@ -1,55 +1,23 @@
 package views;
 
-import controller.AlumnoController;
-import controller.CatalogoController;
+import com.toedter.calendar.JDateChooser;
+import controller.*;
 import estilos.Estilos;
 import exception.AppException;
-import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Component;
-import java.awt.Dimension;
-import java.awt.Font;
-import java.awt.Insets;
-import java.awt.event.KeyEvent;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
+import java.awt.*;
+import java.awt.event.*;
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.TreeSet;
+import java.util.*;
+import java.util.List; // java.awt también tiene una List
 import java.util.concurrent.ExecutionException;
-import javax.swing.AbstractAction;
-import javax.swing.BorderFactory;
-import javax.swing.DefaultComboBoxModel;
-import javax.swing.DefaultListCellRenderer;
-import javax.swing.JButton;
-import javax.swing.JComboBox;
-import javax.swing.JComponent;
-import javax.swing.JLabel;
-import javax.swing.JList;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.JSpinner;
-import javax.swing.JTable;
-import javax.swing.JTextField;
-import javax.swing.KeyStroke;
-import javax.swing.SwingConstants;
-import javax.swing.SwingWorker;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
-import javax.swing.table.DefaultTableCellRenderer;
-import javax.swing.table.DefaultTableModel;
-import javax.swing.text.AbstractDocument;
-import javax.swing.text.AttributeSet;
-import javax.swing.text.BadLocationException;
-import javax.swing.text.DocumentFilter;
-import model.Alumno;
-import model.ItemCatalogo;
-import model.Sexo;
+import javax.swing.*;
+import javax.swing.border.Border;
+import javax.swing.event.*;
+import javax.swing.table.*;
+import javax.swing.text.*;
+import model.*;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.slf4j.*;
 import utils.Pdf;
 
 /**
@@ -127,23 +95,7 @@ public class VtnAdministrador extends javax.swing.JFrame
         java.awt.Rectangle pantalla = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
         setSize(Math.min(1440, pantalla.width), Math.min(900, pantalla.height));
 
-        configurarTabla();
-        configurarBuscador();
-        pintarInactivos();
-        configurarAtajos();
-        mostrarFicha(null);     // sin alumno elegido: aviso en lugar de la ficha
-        cargarDatosIniciales(); // en otro hilo: la ventana aparece de inmediato
-
-        Estilos.estilizarVentana(this); // fondo crema + centrada
-        txtBuscar.requestFocusInWindow();
-    }
-
-    /**
-     * Al elegir un renglón se muestra la ficha del alumno. (Los anchos y las
-     * celdas de cada columna están en el .form: propiedad columnModel.)
-     */
-    private void configurarTabla()
-    {
+        // al elegir un renglón se muestra la ficha del alumno
         tabla.getSelectionModel().addListSelectionListener(e ->
         {
             if (!e.getValueIsAdjusting())
@@ -151,31 +103,14 @@ public class VtnAdministrador extends javax.swing.JFrame
                 mostrarFicha(seleccionado());
             }
         });
-    }
+        alEscribir(txtBuscar, this::filtroCambiado);
+        pintarInactivos();
+        configurarAtajos();
+        mostrarFicha(null);     // sin alumno elegido: aviso en lugar de la ficha
+        cargarDatosIniciales(); // en otro hilo: la ventana aparece de inmediato
 
-    /** El buscador filtra la tabla mientras se escribe. */
-    private void configurarBuscador()
-    {
-        txtBuscar.getDocument().addDocumentListener(new DocumentListener()
-        {
-            @Override
-            public void insertUpdate(DocumentEvent e)
-            {
-                filtroCambiado();
-            }
-
-            @Override
-            public void removeUpdate(DocumentEvent e)
-            {
-                filtroCambiado();
-            }
-
-            @Override
-            public void changedUpdate(DocumentEvent e)
-            {
-                filtroCambiado();
-            }
-        });
+        Estilos.estilizarVentana(this); // fondo crema + centrada
+        txtBuscar.requestFocusInWindow();
     }
 
     /** Círculo de color suave donde va el ícono del aviso (código de creación del .form). */
@@ -1344,8 +1279,6 @@ public class VtnAdministrador extends javax.swing.JFrame
             case AVISO_ERROR:
                 cargarDatosIniciales(); // "Reintentar"
                 break;
-            default:
-                break;
         }
     }//GEN-LAST:event_btnAvisoActionPerformed
 
@@ -1410,30 +1343,28 @@ public class VtnAdministrador extends javax.swing.JFrame
             b.addPropertyChangeListener("enabled", e ->
                     b.setBackground(b.isEnabled() ? fondoNormal : FONDO_INACTIVO));
             // el estilo cambia el fondo al pasar el mouse; si está apagado, se queda gris
+            Runnable gris = () ->
+            {
+                if (!b.isEnabled())
+                {
+                    b.setBackground(FONDO_INACTIVO);
+                }
+            };
             b.addMouseListener(new MouseAdapter()
             {
                 @Override
                 public void mouseEntered(MouseEvent e)
                 {
-                    if (!b.isEnabled())
-                    {
-                        b.setBackground(FONDO_INACTIVO);
-                    }
+                    gris.run();
                 }
 
                 @Override
                 public void mouseExited(MouseEvent e)
                 {
-                    if (!b.isEnabled())
-                    {
-                        b.setBackground(FONDO_INACTIVO);
-                    }
+                    gris.run();
                 }
             });
-            if (!b.isEnabled())
-            {
-                b.setBackground(FONDO_INACTIVO);
-            }
+            gris.run();
         }
 
         for (JSpinner sp : new JSpinner[]
@@ -1565,11 +1496,8 @@ public class VtnAdministrador extends javax.swing.JFrame
      */
     private void bloquear(String mensaje)
     {
-        if (mensaje != null)
-        {
-            lblContador.setText(mensaje + "  ·  Puedes usar cualquier botón: "
-                    + "si hay algo sin guardar, te preguntaremos antes de salir.");
-        }
+        lblContador.setText(mensaje + "  ·  Puedes usar cualquier botón: "
+                + "si hay algo sin guardar, te preguntaremos antes de salir.");
     }
 
     /** true si no hay alta/edición abierta o si el usuario aceptó salir de ella. */
@@ -1775,7 +1703,7 @@ public class VtnAdministrador extends javax.swing.JFrame
     private void cargarDatosIniciales()
     {
         datosListos = false;
-        bloquearMientrasCarga(true);
+        setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR)); // los botones siguen activos (ver datosDisponibles)
         mostrarCargando("Leyendo carreras, materias y alumnos de la base de datos...");
         lblContador.setText("Conectando con la base de datos...");
 
@@ -1811,7 +1739,7 @@ public class VtnAdministrador extends javax.swing.JFrame
                     actualizarAvisoBase();
                     datosListos = true;
                     llenarComboCarreras();
-                    bloquearMientrasCarga(false);
+                    setCursor(null);
                     actualizarComboMaterias();
                     aplicarFiltros();
                     txtBuscar.requestFocusInWindow();
@@ -1821,7 +1749,7 @@ public class VtnAdministrador extends javax.swing.JFrame
                 } catch (ExecutionException e)
                 {
                     log.error("Error al cargar los datos", e);
-                    bloquearMientrasCarga(false);
+                    setCursor(null);
                     mostrarErrorCarga(mensajeDe(e));
                 }
             }
@@ -1899,29 +1827,11 @@ public class VtnAdministrador extends javax.swing.JFrame
         }
         DefaultComboBoxModel<String> mMaterias = new DefaultComboBoxModel<>();
         mMaterias.addElement(TODAS);
-        for (String m : materias)
-        {
-            mMaterias.addElement(m);
-        }
+        mMaterias.addAll(materias);
         cmbMateria.setModel(mMaterias);
-        if (materiaPrevia != null && materias.contains(materiaPrevia.toString()))
-        {
-            cmbMateria.setSelectedItem(materiaPrevia);
-        } else
-        {
-            cmbMateria.setSelectedItem(TODAS);
-        }
+        cmbMateria.setSelectedItem(materiaPrevia != null && materias.contains(materiaPrevia.toString())
+                ? materiaPrevia : TODAS);
         cargando = false;
-    }
-
-    /**
-     * Mientras se lee la base solo se pone el cursor de espera. Los botones
-     * siguen activos: si se pulsan antes de tiempo, explican que hay que
-     * esperar (ver datosDisponibles()).
-     */
-    private void bloquearMientrasCarga(boolean b)
-    {
-        setCursor(b ? java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR) : null);
     }
 
     /** Mensaje entendible de un error que ocurrió dentro de un SwingWorker. */
@@ -1934,13 +1844,8 @@ public class VtnAdministrador extends javax.swing.JFrame
 
     private void aplicarFiltros()
     {
-        if (cargando || !datosListos)
-        {
-            return;
-        }
-
         // con el formulario abierto todo lo demás está bloqueado: no se toca la vista
-        if (modoFormularioActivo)
+        if (cargando || !datosListos || modoFormularioActivo)
         {
             return;
         }
@@ -1955,14 +1860,8 @@ public class VtnAdministrador extends javax.swing.JFrame
         boolean hayCarrera = !TODAS.equals(carrera) && !carrera.isEmpty() && !"null".equals(carrera);
         boolean hayMateria = !TODAS.equals(materia) && !materia.isEmpty() && !"null".equals(materia);
 
-        double min = ((Number) spMin.getValue()).doubleValue();
-        double max = ((Number) spMax.getValue()).doubleValue();
-        if (min > max)
-        {
-            double t = min;
-            min = max;
-            max = t;
-        }
+        double a1 = ((Number) spMin.getValue()).doubleValue(), a2 = ((Number) spMax.getValue()).doubleValue();
+        double min = Math.min(a1, a2), max = Math.max(a1, a2); // aunque los pongan al revés
 
         visibles.clear();
         modelo.setRowCount(0);
@@ -2058,19 +1957,15 @@ public class VtnAdministrador extends javax.swing.JFrame
 
     private void mostrarFicha(Alumno a)
     {
-        boolean hay = a != null;
-
         java.awt.CardLayout cl = (java.awt.CardLayout) areaFicha.getLayout();
-        if (!hay)
+        cl.show(areaFicha, a == null ? "vacia" : "datos");
+        if (a == null)
         {
-            cl.show(areaFicha, "vacia");
             return;
         }
-        cl.show(areaFicha, "datos");
-        // <html> permite que un nombre largo baje de renglón en vez de cortarse
+        // <html> deja que un nombre o una carrera largos bajen de renglón en vez de cortarse
         lblFNombre.setText("<html>" + texto(a.getNombre()) + "</html>");
         lblFControl.setText("No. de control " + texto(a.getNo_control()));
-        // <html> deja que una carrera larga baje de renglón en vez de cortarse
         lblFCarrera.setText("<html>" + texto(a.getCarerra()) + "</html>");
         lblFCorreo.setText(texto(a.getCorreo()));
         lblFCorreo.setToolTipText(texto(a.getCorreo()));
@@ -2195,16 +2090,9 @@ public class VtnAdministrador extends javax.swing.JFrame
     private void mostrarAlumno(String noControl)
     {
         seleccionarPorNoControl(noControl);
-        if (seleccionado() == null)
+        if (seleccionado() == null) // lo esconde algún filtro: se quitan
         {
-            cargando = true;
-            txtBuscar.setText("");
-            cmbMateria.setSelectedIndex(0);
-            spMin.setValue(0.0);
-            spMax.setValue(10.0);
-            cmbCarrera.setSelectedItem(TODAS);
-            cargando = false;
-            aplicarFiltros();
+            limpiarFiltros();
             seleccionarPorNoControl(noControl);
         }
         tabla.requestFocusInWindow();
@@ -2229,13 +2117,7 @@ public class VtnAdministrador extends javax.swing.JFrame
                     if (guardado != null)
                     {
                         // se reemplaza en la lista de inmediato y se relee la base en otro hilo
-                        for (int i = 0; i < todos.size(); i++)
-                        {
-                            if (todos.get(i).getNo_control().equals(guardado.getNo_control()))
-                            {
-                                todos.set(i, guardado);
-                            }
-                        }
+                        todos.replaceAll(x -> x.getNo_control().equals(guardado.getNo_control()) ? guardado : x);
                         avisoAlCerrar = "Cambios guardados: " + guardado.getNombre();
                         recargar(null);
                     }
@@ -2442,6 +2324,248 @@ public class VtnAdministrador extends javax.swing.JFrame
         }
     }
 
+    // ==================================================================
+    // CAMPOS DEL ALUMNO (los usan PnlAlumno y PnlEdicion)
+    // Cada campo guarda en sus "client properties" su etiqueta de error, su
+    // borde original y su título; así no hacen falta mapas.
+    // ==================================================================
+    static final ItemCatalogo ELIGE_CARRERA = new ItemCatalogo(0, "Elige una carrera");
+    static final Sexo ELIGE_SEXO = new Sexo("", "Elige una opción");
+
+    /**
+     * Lo que el .form no puede hacer: opciones de sexo y carrera (llegan del
+     * catálogo), una casilla por materia y el interior del calendario. Se
+     * llama después de initComponents().
+     */
+    static void prepararCampos(JDateChooser fecha, JComboBox<Sexo> sexo, JComboBox<ItemCatalogo> carrera,
+            JPanel panelMaterias, List<Sexo> sexos, List<ItemCatalogo> carreras, List<ItemCatalogo> materias)
+    {
+        // ---- fecha: lo de adentro del calendario (el .form no llega ahí) ----
+        for (Component c : fecha.getComponents())
+        {
+            if (c instanceof JTextField)
+            {
+                c.setFont(TEXTO); // la fuente de títulos cortaba la fecha
+                ((JTextField) c).setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 8));
+            } else if (c instanceof JButton)
+            {
+                // botón del calendario dentro del borde, separado por una línea
+                JButton b = (JButton) c;
+                b.setBorder(BorderFactory.createMatteBorder(0, 2, 0, 0, Estilos.NEGRO));
+                b.setPreferredSize(new Dimension(40, 36)); // 4 menos que el campo
+                b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                b.setToolTipText("Abrir calendario");
+            }
+        }
+
+        // ---- sexo y carrera: las opciones llegan del catálogo ----
+        DefaultComboBoxModel<Sexo> mSexo = new DefaultComboBoxModel<>();
+        mSexo.addElement(ELIGE_SEXO);
+        if (sexos != null)
+        {
+            mSexo.addAll(sexos);
+        }
+        sexo.setModel(mSexo);
+
+        DefaultComboBoxModel<ItemCatalogo> mCarreras = new DefaultComboBoxModel<>();
+        mCarreras.addElement(ELIGE_CARRERA);
+        if (carreras != null)
+        {
+            mCarreras.addAll(carreras);
+        }
+        carrera.setModel(mCarreras);
+
+        // ---- materias: una casilla por materia del catálogo, en 2 columnas ----
+        if (materias != null)
+        {
+            for (ItemCatalogo m : materias)
+            {
+                JCheckBox chk = new JCheckBox(m.getNombre());
+                chk.putClientProperty("materia", m);
+                chk.setOpaque(false);
+                chk.setFont(TEXTO);
+                chk.setForeground(Estilos.NEGRO);
+                chk.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                panelMaterias.add(chk);
+            }
+        }
+        if (panelMaterias.getComponentCount() == 0)
+        {
+            JLabel sin = new JLabel("  No hay materias activas en el catálogo.");
+            sin.setFont(TEXTO);
+            sin.setForeground(Estilos.GRIS_TEXTO);
+            panelMaterias.getParent().add(sin, BorderLayout.CENTER);
+        }
+    }
+
+    /** Conecta una celda del .form: título arriba, campo y, abajo, su mensaje rojo. */
+    static void registrar(JPanel celda, JLabel titulo, JComponent c, JLabel error)
+    {
+        // ancho base pequeño: así dos celdas en la misma fila miden lo mismo
+        int alto = celda.getPreferredSize().height;
+        celda.setPreferredSize(new Dimension(100, alto));
+        celda.setMinimumSize(new Dimension(100, alto));
+        c.putClientProperty("error", error);
+        c.putClientProperty("borde", c.getBorder()); // para regresarlo al corregir
+        c.putClientProperty("titulo", titulo);       // la edición lo pinta en ámbar
+    }
+
+    /** Las casillas que hay dentro de un componente (las de materias). */
+    static List<JCheckBox> casillas(Container c)
+    {
+        List<JCheckBox> lista = new ArrayList<>();
+        for (Component h : c.getComponents())
+        {
+            if (h instanceof JCheckBox)
+            {
+                lista.add((JCheckBox) h);
+            } else if (h instanceof Container)
+            {
+                lista.addAll(casillas((Container) h));
+            }
+        }
+        return lista;
+    }
+
+    static List<ItemCatalogo> materiasMarcadas(Container c)
+    {
+        List<ItemCatalogo> marcadas = new ArrayList<>();
+        for (JCheckBox chk : casillas(c))
+        {
+            if (chk.isSelected())
+            {
+                marcadas.add((ItemCatalogo) chk.getClientProperty("materia"));
+            }
+        }
+        return marcadas;
+    }
+
+    /** Bloquea o desbloquea los campos (mientras se guarda). */
+    static void habilitar(JComponent[] campos, boolean si)
+    {
+        for (JComponent c : campos)
+        {
+            if (c instanceof JScrollPane)
+            {
+                for (JCheckBox chk : casillas(c))
+                {
+                    chk.setEnabled(si);
+                }
+            } else
+            {
+                c.setEnabled(si);
+            }
+        }
+    }
+
+    /** Ejecuta "r" cada vez que el usuario cambia un campo (y le quita el rojo). */
+    static void alCambiar(JComponent[] campos, Runnable r)
+    {
+        for (JComponent c : campos)
+        {
+            Runnable cambio = () ->
+            {
+                quitarError(c);
+                r.run();
+            };
+            if (c instanceof JTextField)
+            {
+                alEscribir((JTextField) c, cambio);
+            } else if (c instanceof JComboBox)
+            {
+                ((JComboBox<?>) c).addActionListener(e -> cambio.run());
+            } else if (c instanceof JDateChooser)
+            {
+                c.addPropertyChangeListener("date", e -> cambio.run());
+            } else
+            {
+                for (JCheckBox chk : casillas(c))
+                {
+                    chk.addActionListener(e -> cambio.run());
+                }
+            }
+        }
+    }
+
+    /** Ejecuta "r" cada vez que se escribe o se borra en el campo. */
+    static void alEscribir(JTextComponent t, Runnable r)
+    {
+        t.getDocument().addDocumentListener(new DocumentListener()
+        {
+            @Override
+            public void insertUpdate(DocumentEvent e)
+            {
+                r.run();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e)
+            {
+                r.run();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e)
+            {
+                r.run();
+            }
+        });
+    }
+
+    /**
+     * Marca un campo en rojo con su mensaje, le pone el cursor y baja la
+     * pantalla hasta él (también sirve para errores de la BD).
+     */
+    static void marcarError(JComponent c, String msg)
+    {
+        JLabel l = (JLabel) c.getClientProperty("error");
+        if (l != null)
+        {
+            l.setText(msg);
+            Estilos.icono(l, FontAwesomeSolid.EXCLAMATION_CIRCLE, 12);
+            // baja la pantalla hasta la celda (título, campo y mensaje) para que se vea
+            if (l.getParent() instanceof JComponent celda)
+            {
+                celda.scrollRectToVisible(new java.awt.Rectangle(celda.getSize()));
+            }
+        }
+        c.setBorder(c instanceof JTextField
+                ? BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(ROJO, 2),
+                        BorderFactory.createEmptyBorder(6, 8, 6, 8))
+                : BorderFactory.createLineBorder(ROJO, 2));
+        List<JCheckBox> chk = casillas(c);
+        if (c instanceof JDateChooser)
+        {
+            ((JDateChooser) c).getDateEditor().getUiComponent().requestFocusInWindow();
+        } else if (c instanceof JScrollPane && !chk.isEmpty())
+        {
+            chk.get(0).requestFocusInWindow();
+        } else
+        {
+            c.requestFocusInWindow();
+        }
+    }
+
+    /** Quita el mensaje rojo de un campo en cuanto el usuario lo corrige. */
+    static void quitarError(JComponent c)
+    {
+        JLabel error = (JLabel) c.getClientProperty("error");
+        if (error != null && !" ".equals(error.getText()))
+        {
+            error.setText(" ");
+            error.setIcon(null);
+            c.setBorder((Border) c.getClientProperty("borde"));
+        }
+    }
+
+    static void limpiarErrores(JComponent[] campos)
+    {
+        for (JComponent c : campos)
+        {
+            quitarError(c);
+        }
+    }
+
     /**
      * Campo de texto que muestra una ayuda gris mientras está vacío.
      */
@@ -2591,8 +2715,78 @@ public class VtnAdministrador extends javax.swing.JFrame
                 c.repaint();
             }
         });
-    }
+        // la lista desplegable se ensancha hasta caber el texto más largo
+        // (el combo cerrado conserva su ancho, así no se mueve nada alrededor)
+        c.addPopupMenuListener(new PopupMenuListener()
+        {
+            @Override
+            public void popupMenuWillBecomeVisible(PopupMenuEvent e)
+            {
+                // después de que Swing le pone a la lista el ancho del combo
+                SwingUtilities.invokeLater(() ->
+                {
+                    if (!(c.getAccessibleContext().getAccessibleChild(0) instanceof javax.swing.plaf.basic.BasicComboPopup popup)
+                            || !popup.isShowing())
+                    {
+                        return;
+                    }
+                    JScrollPane scroll = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, popup.getList());
+                    Insets in = scroll.getInsets();
+                    int ancho = popup.getList().getPreferredSize().width + in.left + in.right
+                            + (c.getItemCount() > c.getMaximumRowCount() ? scroll.getVerticalScrollBar().getPreferredSize().width : 0);
+                    if (ancho > scroll.getWidth())
+                    {
+                        Dimension tam = new Dimension(ancho, scroll.getHeight());
+                        scroll.setPreferredSize(tam);
+                        scroll.setMinimumSize(tam);
+                        scroll.setMaximumSize(tam);
+                        scroll.invalidate(); // sin esto el popup recuerda su ancho anterior
+                        popup.pack();
+                    }
+                });
+            }
 
+            @Override
+            public void popupMenuWillBecomeInvisible(PopupMenuEvent e)
+            {
+            }
+
+            @Override
+            public void popupMenuCanceled(PopupMenuEvent e)
+            {
+            }
+        });
+        // si lo elegido no cabe en el combo cerrado, el tooltip lo muestra completo
+        // (sin pisar un tooltip puesto por otro, como el "Antes decía" de la edición)
+        Runnable tooltip = () ->
+        {
+            String texto = c.getSelectedItem() == null ? null : c.getSelectedItem().toString();
+            int flecha = 0;
+            for (Component hijo : c.getComponents())
+            {
+                flecha = hijo instanceof AbstractButton ? hijo.getWidth() : flecha;
+            }
+            Insets in = c.getInsets();
+            boolean cortado = texto != null && c.getWidth() > 0
+                    && c.getFontMetrics(c.getFont()).stringWidth(texto) + 10 > c.getWidth() - in.left - in.right - flecha;
+            String actual = c.getToolTipText();
+            if (actual == null || actual.equals(c.getClientProperty("tooltipCompleto")))
+            {
+                c.putClientProperty("tooltipCompleto", cortado ? texto : null);
+                c.setToolTipText(cortado ? texto : null);
+            }
+        };
+        c.addActionListener(e -> tooltip.run());
+        c.addPropertyChangeListener("model", e -> tooltip.run());
+        c.addComponentListener(new ComponentAdapter()
+        {
+            @Override
+            public void componentResized(ComponentEvent e)
+            {
+                tooltip.run();
+            }
+        });
+    }
 
     /** El campo solo acepta los caracteres indicados y hasta "maximo" de largo. */
     static void soloPermitir(JTextField t, String regexCaracter, int maximo)
@@ -2635,13 +2829,11 @@ public class VtnAdministrador extends javax.swing.JFrame
         });
     }
 
-
     /** Quita espacios de los lados y deja uno solo entre palabras. */
     static String limpio(String s)
     {
         return s == null ? "" : s.trim().replaceAll("\\s+", " ");
     }
-
 
     static String formatoPromedio(double p)
     {
@@ -2649,7 +2841,6 @@ public class VtnAdministrador extends javax.swing.JFrame
         String s = String.format(java.util.Locale.US, "%.2f", p);
         return s.replaceAll("0+$", "").replaceAll("\\.$", "");
     }
-
 
     /**
      * Texto seguro de cualquier objeto (evita "null").
