@@ -7,7 +7,6 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
-import java.awt.GridLayout;
 import java.awt.KeyboardFocusManager;
 import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
@@ -72,17 +71,14 @@ public class PnlEdicion extends javax.swing.JPanel
 
     private static final Logger log = LoggerFactory.getLogger(PnlEdicion.class);
 
-    private static final int ALTO_CAMPO = 40; // misma altura para todos los campos
     private static final ItemCatalogo ELIGE_CARRERA = new ItemCatalogo(0, "Elige una carrera");
     private static final Sexo ELIGE_SEXO = new Sexo("", "Elige una opción");
-    private static final String ELIGE_SEMESTRE = "Elige el semestre";
     private static final java.awt.Color AMBAR = new java.awt.Color(0xC27C0E); // campos que cambiaron
 
     private final AlumnoController controller;
     private final Alumno original;
     // casillas de materias (salen del catálogo, por eso se crean en código)
     private final List<JCheckBox> chkMaterias = new ArrayList<>();
-    private final JPanel panelMaterias = new JPanel(new GridLayout(0, 2, 12, 6));
     // mensaje de error y borde original de cada campo
     private final Map<JComponent, JLabel> errores = new LinkedHashMap<>();
     private final Map<JComponent, Border> bordes = new LinkedHashMap<>();
@@ -167,24 +163,13 @@ public class PnlEdicion extends javax.swing.JPanel
     // CAMPOS: estilo, leer, errores en rojo
     // ==================================================================
     /**
-     * Estilo de los campos, opciones de los combos y casillas de materias.
-     * Va después de initComponents() (los campos los crea el .form).
+     * Lo que el .form no puede hacer: opciones de sexo y carrera (llegan del
+     * catálogo), casillas de materias y el interior del calendario. Va después
+     * de initComponents() (el estilo de cada campo ya está en el .form).
      */
     private void prepararCampos(List<ItemCatalogo> carreras, List<ItemCatalogo> materias, List<Sexo> sexos)
     {
-        for (JTextField t : textos())
-        {
-            Estilos.estilizarCampo(t);
-            t.setFont(VtnAdministrador.TEXTO); // letra normal: se distinguen mayúsculas/minúsculas
-            t.setDisabledTextColor(VtnAdministrador.INACTIVO); // legible mientras se guarda
-        }
-        VtnAdministrador.soloPermitir(txtCp, "[0-9]", 5);              // el C.P. no acepta letras ni más de 5
-        VtnAdministrador.soloPermitir(txtPromedio, "[0-9.,]", 5);      // el promedio solo números y punto
-
-        // ---- fecha ----
-        dcNacimiento.setDateFormatString("dd/MM/yyyy");
-        Estilos.estilizarFecha(dcNacimiento);
-        dcNacimiento.setToolTipText("Escribe la fecha (dd/mm/aaaa) o elígela con el calendario");
+        // ---- fecha: lo de adentro del calendario (el .form no llega ahí) ----
         for (Component c : dcNacimiento.getComponents())
         {
             if (c instanceof JTextField)
@@ -196,13 +181,13 @@ public class PnlEdicion extends javax.swing.JPanel
                 // botón del calendario dentro del borde, separado por una línea
                 JButton b = (JButton) c;
                 b.setBorder(BorderFactory.createMatteBorder(0, 2, 0, 0, Estilos.NEGRO));
-                b.setPreferredSize(new Dimension(40, ALTO_CAMPO - 4));
+                b.setPreferredSize(new Dimension(40, 36)); // 4 menos que el campo
                 b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
                 b.setToolTipText("Abrir calendario");
             }
         }
 
-        // ---- combos ----
+        // ---- sexo y carrera: las opciones llegan del catálogo ----
         DefaultComboBoxModel<Sexo> mSexo = new DefaultComboBoxModel<>();
         mSexo.addElement(ELIGE_SEXO);
         if (sexos != null)
@@ -225,37 +210,7 @@ public class PnlEdicion extends javax.swing.JPanel
         }
         cmbCarrera.setModel(mCarreras);
 
-        DefaultComboBoxModel<String> mSemestre = new DefaultComboBoxModel<>();
-        mSemestre.addElement(ELIGE_SEMESTRE);
-        for (int i = 1; i <= 12; i++)
-        {
-            mSemestre.addElement(i + "° semestre");
-        }
-        cmbSemestre.setModel(mSemestre);
-        cmbSemestre.setMaximumRowCount(12);
-
-        for (JComboBox<?> c : new JComboBox<?>[]
-        {
-            cmbSexo, cmbCarrera, cmbSemestre
-        })
-        {
-            VtnAdministrador.estilizarCombo(c);
-        }
-
-        // todos los campos con la misma altura
-        for (JComponent c : new JComponent[]
-        {
-            txtNombre, txtApPat, txtApMat, dcNacimiento, cmbSexo, txtCorreo,
-            txtCalle, txtCp, cmbCarrera, cmbSemestre, txtPromedio
-        })
-        {
-            c.setPreferredSize(new Dimension(200, ALTO_CAMPO));
-            c.setMinimumSize(new Dimension(120, ALTO_CAMPO));
-        }
-
-        // ---- materias: casillas en 2 columnas ----
-        panelMaterias.setBackground(Estilos.CREMA_CLARO);
-        panelMaterias.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
+        // ---- materias: una casilla por materia del catálogo, en 2 columnas ----
         if (materias != null)
         {
             for (ItemCatalogo m : materias)
@@ -270,21 +225,13 @@ public class PnlEdicion extends javax.swing.JPanel
                 panelMaterias.add(chk);
             }
         }
-        JPanel arriba = new JPanel(new BorderLayout());
-        arriba.setBackground(Estilos.CREMA_CLARO);
-        arriba.add(panelMaterias, BorderLayout.NORTH);
         if (chkMaterias.isEmpty())
         {
             JLabel sin = new JLabel("  No hay materias activas en el catálogo.");
             sin.setFont(VtnAdministrador.TEXTO);
             sin.setForeground(Estilos.GRIS_TEXTO);
-            arriba.add(sin, BorderLayout.CENTER);
+            pnlMateriasFondo.add(sin, BorderLayout.CENTER);
         }
-        spMaterias.setViewportView(arriba);
-        Estilos.estilizarScroll(spMaterias);
-        spMaterias.setPreferredSize(new Dimension(0, 120));
-        spMaterias.getVerticalScrollBar().setUnitIncrement(16);
-        spMaterias.setToolTipText("Marca con un clic todas las materias que cursa");
     }
 
     /**
@@ -293,7 +240,6 @@ public class PnlEdicion extends javax.swing.JPanel
      */
     private void registrar(JPanel celda, JLabel titulo, JComponent c, JLabel error)
     {
-        titulo.setLabelFor(c);
         // ancho base pequeño: así dos celdas en la misma fila miden lo mismo
         int alto = celda.getPreferredSize().height;
         celda.setPreferredSize(new Dimension(100, alto));
@@ -632,31 +578,37 @@ public class PnlEdicion extends javax.swing.JPanel
         lblTitNombre = new javax.swing.JLabel();
         estilos.Estilos.estilizarEtiqueta(lblTitNombre);
         txtNombre = views.VtnAdministrador.campoTexto("Ej. Luis Alberto", 16);
+        estilos.Estilos.estilizarCampo(txtNombre);
         lblErrNombre = new javax.swing.JLabel();
         pnlCeldaNacimiento = new javax.swing.JPanel();
         lblTitNacimiento = new javax.swing.JLabel();
         estilos.Estilos.estilizarEtiqueta(lblTitNacimiento);
         dcNacimiento = new com.toedter.calendar.JDateChooser();
+        estilos.Estilos.estilizarFecha(dcNacimiento);
         lblErrNacimiento = new javax.swing.JLabel();
         pnlCeldaApPat = new javax.swing.JPanel();
         lblTitApPat = new javax.swing.JLabel();
         estilos.Estilos.estilizarEtiqueta(lblTitApPat);
         txtApPat = views.VtnAdministrador.campoTexto("Ej. Estrada", 16);
+        estilos.Estilos.estilizarCampo(txtApPat);
         lblErrApPat = new javax.swing.JLabel();
         pnlCeldaApMat = new javax.swing.JPanel();
         lblTitApMat = new javax.swing.JLabel();
         estilos.Estilos.estilizarEtiqueta(lblTitApMat);
         txtApMat = views.VtnAdministrador.campoTexto("Ej. Peña  (si no tiene, déjalo vacío)", 16);
+        estilos.Estilos.estilizarCampo(txtApMat);
         lblErrApMat = new javax.swing.JLabel();
         pnlCeldaSexo = new javax.swing.JPanel();
         lblTitSexo = new javax.swing.JLabel();
         estilos.Estilos.estilizarEtiqueta(lblTitSexo);
         cmbSexo = new javax.swing.JComboBox<>();
+        views.VtnAdministrador.estilizarCombo(cmbSexo);
         lblErrSexo = new javax.swing.JLabel();
         pnlCeldaCorreo = new javax.swing.JPanel();
         lblTitCorreo = new javax.swing.JLabel();
         estilos.Estilos.estilizarEtiqueta(lblTitCorreo);
         txtCorreo = views.VtnAdministrador.campoTexto("Ej. luis.estrada@gmail.com", 16);
+        estilos.Estilos.estilizarCampo(txtCorreo);
         lblErrCorreo = new javax.swing.JLabel();
         lblSeccionDomicilio = new javax.swing.JLabel();
         estilos.Estilos.estilizarBarraSeccion(lblSeccionDomicilio); // barra negra con texto blanco
@@ -664,11 +616,14 @@ public class PnlEdicion extends javax.swing.JPanel
         lblTitCalle = new javax.swing.JLabel();
         estilos.Estilos.estilizarEtiqueta(lblTitCalle);
         txtCalle = views.VtnAdministrador.campoTexto("Ej. Av. Reforma 123", 16);
+        estilos.Estilos.estilizarCampo(txtCalle);
         lblErrCalle = new javax.swing.JLabel();
         pnlCeldaCp = new javax.swing.JPanel();
         lblTitCp = new javax.swing.JLabel();
         estilos.Estilos.estilizarEtiqueta(lblTitCp);
         txtCp = views.VtnAdministrador.campoTexto("5 números, ej. 50050", 6);
+        estilos.Estilos.estilizarCampo(txtCp);
+        views.VtnAdministrador.soloPermitir(txtCp, "[0-9]", 5); // el C.P. no acepta letras ni más de 5
         lblErrCp = new javax.swing.JLabel();
         lblSeccionAcademicos = new javax.swing.JLabel();
         estilos.Estilos.estilizarBarraSeccion(lblSeccionAcademicos); // barra negra con texto blanco
@@ -676,21 +631,28 @@ public class PnlEdicion extends javax.swing.JPanel
         lblTitCarrera = new javax.swing.JLabel();
         estilos.Estilos.estilizarEtiqueta(lblTitCarrera);
         cmbCarrera = new javax.swing.JComboBox<>();
+        views.VtnAdministrador.estilizarCombo(cmbCarrera);
         lblErrCarrera = new javax.swing.JLabel();
         pnlCeldaSemestre = new javax.swing.JPanel();
         lblTitSemestre = new javax.swing.JLabel();
         estilos.Estilos.estilizarEtiqueta(lblTitSemestre);
         cmbSemestre = new javax.swing.JComboBox<>();
+        views.VtnAdministrador.estilizarCombo(cmbSemestre);
         lblErrSemestre = new javax.swing.JLabel();
         pnlCeldaPromedio = new javax.swing.JPanel();
         lblTitPromedio = new javax.swing.JLabel();
         estilos.Estilos.estilizarEtiqueta(lblTitPromedio);
         txtPromedio = views.VtnAdministrador.campoTexto("Ej. 8.5", 6);
+        estilos.Estilos.estilizarCampo(txtPromedio);
+        views.VtnAdministrador.soloPermitir(txtPromedio, "[0-9.,]", 5); // solo números y punto
         lblErrPromedio = new javax.swing.JLabel();
         pnlCeldaMaterias = new javax.swing.JPanel();
         lblTitMaterias = new javax.swing.JLabel();
         estilos.Estilos.estilizarEtiqueta(lblTitMaterias);
         spMaterias = new javax.swing.JScrollPane();
+        estilos.Estilos.estilizarScroll(spMaterias);
+        pnlMateriasFondo = new javax.swing.JPanel();
+        panelMaterias = new javax.swing.JPanel();
         lblErrMaterias = new javax.swing.JLabel();
         rellenoCuerpo = new javax.swing.Box.Filler(new java.awt.Dimension(0, 0), new java.awt.Dimension(0, 0), new java.awt.Dimension(0, 32767));
         pnlPie = new javax.swing.JPanel();
@@ -836,7 +798,12 @@ public class PnlEdicion extends javax.swing.JPanel
         pnlCeldaNombre.setLayout(new java.awt.BorderLayout(0, 4));
 
         lblTitNombre.setText("NOMBRE(S)");
+        lblTitNombre.setLabelFor(txtNombre);
         pnlCeldaNombre.add(lblTitNombre, java.awt.BorderLayout.NORTH);
+        txtNombre.setFont(views.VtnAdministrador.TEXTO);
+        txtNombre.setDisabledTextColor(views.VtnAdministrador.INACTIVO);
+        txtNombre.setMinimumSize(new java.awt.Dimension(120, 40));
+        txtNombre.setPreferredSize(new java.awt.Dimension(200, 40));
         pnlCeldaNombre.add(txtNombre, java.awt.BorderLayout.CENTER);
 
         lblErrNombre.setFont(views.VtnAdministrador.FUENTE_ERROR);
@@ -857,7 +824,12 @@ public class PnlEdicion extends javax.swing.JPanel
         pnlCeldaNacimiento.setLayout(new java.awt.BorderLayout(0, 4));
 
         lblTitNacimiento.setText("FECHA DE NACIMIENTO");
+        lblTitNacimiento.setLabelFor(dcNacimiento);
         pnlCeldaNacimiento.add(lblTitNacimiento, java.awt.BorderLayout.NORTH);
+        dcNacimiento.setDateFormatString("dd/MM/yyyy");
+        dcNacimiento.setToolTipText("Escribe la fecha (dd/mm/aaaa) o elígela con el calendario");
+        dcNacimiento.setMinimumSize(new java.awt.Dimension(120, 40));
+        dcNacimiento.setPreferredSize(new java.awt.Dimension(200, 40));
         pnlCeldaNacimiento.add(dcNacimiento, java.awt.BorderLayout.CENTER);
 
         lblErrNacimiento.setFont(views.VtnAdministrador.FUENTE_ERROR);
@@ -878,7 +850,12 @@ public class PnlEdicion extends javax.swing.JPanel
         pnlCeldaApPat.setLayout(new java.awt.BorderLayout(0, 4));
 
         lblTitApPat.setText("APELLIDO PATERNO");
+        lblTitApPat.setLabelFor(txtApPat);
         pnlCeldaApPat.add(lblTitApPat, java.awt.BorderLayout.NORTH);
+        txtApPat.setFont(views.VtnAdministrador.TEXTO);
+        txtApPat.setDisabledTextColor(views.VtnAdministrador.INACTIVO);
+        txtApPat.setMinimumSize(new java.awt.Dimension(120, 40));
+        txtApPat.setPreferredSize(new java.awt.Dimension(200, 40));
         pnlCeldaApPat.add(txtApPat, java.awt.BorderLayout.CENTER);
 
         lblErrApPat.setFont(views.VtnAdministrador.FUENTE_ERROR);
@@ -899,7 +876,12 @@ public class PnlEdicion extends javax.swing.JPanel
         pnlCeldaApMat.setLayout(new java.awt.BorderLayout(0, 4));
 
         lblTitApMat.setText("APELLIDO MATERNO (OPCIONAL)");
+        lblTitApMat.setLabelFor(txtApMat);
         pnlCeldaApMat.add(lblTitApMat, java.awt.BorderLayout.NORTH);
+        txtApMat.setFont(views.VtnAdministrador.TEXTO);
+        txtApMat.setDisabledTextColor(views.VtnAdministrador.INACTIVO);
+        txtApMat.setMinimumSize(new java.awt.Dimension(120, 40));
+        txtApMat.setPreferredSize(new java.awt.Dimension(200, 40));
         pnlCeldaApMat.add(txtApMat, java.awt.BorderLayout.CENTER);
 
         lblErrApMat.setFont(views.VtnAdministrador.FUENTE_ERROR);
@@ -920,7 +902,10 @@ public class PnlEdicion extends javax.swing.JPanel
         pnlCeldaSexo.setLayout(new java.awt.BorderLayout(0, 4));
 
         lblTitSexo.setText("SEXO");
+        lblTitSexo.setLabelFor(cmbSexo);
         pnlCeldaSexo.add(lblTitSexo, java.awt.BorderLayout.NORTH);
+        cmbSexo.setMinimumSize(new java.awt.Dimension(120, 40));
+        cmbSexo.setPreferredSize(new java.awt.Dimension(200, 40));
         pnlCeldaSexo.add(cmbSexo, java.awt.BorderLayout.CENTER);
 
         lblErrSexo.setFont(views.VtnAdministrador.FUENTE_ERROR);
@@ -941,7 +926,12 @@ public class PnlEdicion extends javax.swing.JPanel
         pnlCeldaCorreo.setLayout(new java.awt.BorderLayout(0, 4));
 
         lblTitCorreo.setText("CORREO ELECTRÓNICO");
+        lblTitCorreo.setLabelFor(txtCorreo);
         pnlCeldaCorreo.add(lblTitCorreo, java.awt.BorderLayout.NORTH);
+        txtCorreo.setFont(views.VtnAdministrador.TEXTO);
+        txtCorreo.setDisabledTextColor(views.VtnAdministrador.INACTIVO);
+        txtCorreo.setMinimumSize(new java.awt.Dimension(120, 40));
+        txtCorreo.setPreferredSize(new java.awt.Dimension(200, 40));
         pnlCeldaCorreo.add(txtCorreo, java.awt.BorderLayout.CENTER);
 
         lblErrCorreo.setFont(views.VtnAdministrador.FUENTE_ERROR);
@@ -975,7 +965,12 @@ public class PnlEdicion extends javax.swing.JPanel
         pnlCeldaCalle.setLayout(new java.awt.BorderLayout(0, 4));
 
         lblTitCalle.setText("CALLE Y NÚMERO");
+        lblTitCalle.setLabelFor(txtCalle);
         pnlCeldaCalle.add(lblTitCalle, java.awt.BorderLayout.NORTH);
+        txtCalle.setFont(views.VtnAdministrador.TEXTO);
+        txtCalle.setDisabledTextColor(views.VtnAdministrador.INACTIVO);
+        txtCalle.setMinimumSize(new java.awt.Dimension(120, 40));
+        txtCalle.setPreferredSize(new java.awt.Dimension(200, 40));
         pnlCeldaCalle.add(txtCalle, java.awt.BorderLayout.CENTER);
 
         lblErrCalle.setFont(views.VtnAdministrador.FUENTE_ERROR);
@@ -996,7 +991,12 @@ public class PnlEdicion extends javax.swing.JPanel
         pnlCeldaCp.setLayout(new java.awt.BorderLayout(0, 4));
 
         lblTitCp.setText("CÓDIGO POSTAL");
+        lblTitCp.setLabelFor(txtCp);
         pnlCeldaCp.add(lblTitCp, java.awt.BorderLayout.NORTH);
+        txtCp.setFont(views.VtnAdministrador.TEXTO);
+        txtCp.setDisabledTextColor(views.VtnAdministrador.INACTIVO);
+        txtCp.setMinimumSize(new java.awt.Dimension(120, 40));
+        txtCp.setPreferredSize(new java.awt.Dimension(200, 40));
         pnlCeldaCp.add(txtCp, java.awt.BorderLayout.CENTER);
 
         lblErrCp.setFont(views.VtnAdministrador.FUENTE_ERROR);
@@ -1030,7 +1030,10 @@ public class PnlEdicion extends javax.swing.JPanel
         pnlCeldaCarrera.setLayout(new java.awt.BorderLayout(0, 4));
 
         lblTitCarrera.setText("CARRERA");
+        lblTitCarrera.setLabelFor(cmbCarrera);
         pnlCeldaCarrera.add(lblTitCarrera, java.awt.BorderLayout.NORTH);
+        cmbCarrera.setMinimumSize(new java.awt.Dimension(120, 40));
+        cmbCarrera.setPreferredSize(new java.awt.Dimension(200, 40));
         pnlCeldaCarrera.add(cmbCarrera, java.awt.BorderLayout.CENTER);
 
         lblErrCarrera.setFont(views.VtnAdministrador.FUENTE_ERROR);
@@ -1052,7 +1055,12 @@ public class PnlEdicion extends javax.swing.JPanel
         pnlCeldaSemestre.setLayout(new java.awt.BorderLayout(0, 4));
 
         lblTitSemestre.setText("SEMESTRE");
+        lblTitSemestre.setLabelFor(cmbSemestre);
         pnlCeldaSemestre.add(lblTitSemestre, java.awt.BorderLayout.NORTH);
+        cmbSemestre.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Elige el semestre", "1° semestre", "2° semestre", "3° semestre", "4° semestre", "5° semestre", "6° semestre", "7° semestre", "8° semestre", "9° semestre", "10° semestre", "11° semestre", "12° semestre" }));
+        cmbSemestre.setMaximumRowCount(12);
+        cmbSemestre.setMinimumSize(new java.awt.Dimension(120, 40));
+        cmbSemestre.setPreferredSize(new java.awt.Dimension(200, 40));
         pnlCeldaSemestre.add(cmbSemestre, java.awt.BorderLayout.CENTER);
 
         lblErrSemestre.setFont(views.VtnAdministrador.FUENTE_ERROR);
@@ -1073,7 +1081,12 @@ public class PnlEdicion extends javax.swing.JPanel
         pnlCeldaPromedio.setLayout(new java.awt.BorderLayout(0, 4));
 
         lblTitPromedio.setText("PROMEDIO (0 A 10)");
+        lblTitPromedio.setLabelFor(txtPromedio);
         pnlCeldaPromedio.add(lblTitPromedio, java.awt.BorderLayout.NORTH);
+        txtPromedio.setFont(views.VtnAdministrador.TEXTO);
+        txtPromedio.setDisabledTextColor(views.VtnAdministrador.INACTIVO);
+        txtPromedio.setMinimumSize(new java.awt.Dimension(120, 40));
+        txtPromedio.setPreferredSize(new java.awt.Dimension(200, 40));
         pnlCeldaPromedio.add(txtPromedio, java.awt.BorderLayout.CENTER);
 
         lblErrPromedio.setFont(views.VtnAdministrador.FUENTE_ERROR);
@@ -1094,7 +1107,22 @@ public class PnlEdicion extends javax.swing.JPanel
         pnlCeldaMaterias.setLayout(new java.awt.BorderLayout(0, 4));
 
         lblTitMaterias.setText("MATERIAS QUE CURSA (MARCA UNA O MÁS)");
+        lblTitMaterias.setLabelFor(spMaterias);
         pnlCeldaMaterias.add(lblTitMaterias, java.awt.BorderLayout.NORTH);
+        spMaterias.setToolTipText("Marca con un clic todas las materias que cursa");
+        spMaterias.setPreferredSize(new java.awt.Dimension(0, 120));
+        spMaterias.getVerticalScrollBar().setUnitIncrement(16);
+
+        pnlMateriasFondo.setBackground(estilos.Estilos.CREMA_CLARO);
+        pnlMateriasFondo.setLayout(new java.awt.BorderLayout());
+
+        panelMaterias.setBackground(estilos.Estilos.CREMA_CLARO);
+        panelMaterias.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 12, 10, 12));
+        // las casillas de materias se agregan en prepararCampos() (salen del catálogo)
+        panelMaterias.setLayout(new java.awt.GridLayout(0, 2, 12, 6));
+        pnlMateriasFondo.add(panelMaterias, java.awt.BorderLayout.NORTH);
+
+        spMaterias.setViewportView(pnlMateriasFondo);
         pnlCeldaMaterias.add(spMaterias, java.awt.BorderLayout.CENTER);
 
         lblErrMaterias.setFont(views.VtnAdministrador.FUENTE_ERROR);
@@ -1554,6 +1582,7 @@ public class PnlEdicion extends javax.swing.JPanel
     private javax.swing.JLabel lblTitSemestre;
     private javax.swing.JLabel lblTitSexo;
     private javax.swing.JLabel lblTitulo;
+    private javax.swing.JPanel panelMaterias;
     private javax.swing.JPanel pnlAjustable;
     private javax.swing.JPanel pnlBotones;
     private javax.swing.JPanel pnlCeldaApMat;
@@ -1569,6 +1598,7 @@ public class PnlEdicion extends javax.swing.JPanel
     private javax.swing.JPanel pnlCeldaSemestre;
     private javax.swing.JPanel pnlCeldaSexo;
     private javax.swing.JPanel pnlEncabezado;
+    private javax.swing.JPanel pnlMateriasFondo;
     private javax.swing.JPanel pnlPie;
     private javax.swing.JPanel pnlSaltos;
     private javax.swing.JPanel pnlTextos;

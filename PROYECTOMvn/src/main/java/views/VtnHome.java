@@ -2,10 +2,6 @@ package views;
 
 import controller.AlumnoController;
 import estilos.Estilos;
-import java.awt.Color;
-import javax.swing.BorderFactory;
-import javax.swing.SwingConstants;
-import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -19,37 +15,7 @@ public class VtnHome extends javax.swing.JFrame
     {
         initComponents();
         controllerGeneral = controller;
-        setTitle("Sistema de Alumnos");
-        setResizable(false);
         Estilos.estilizarVentana(this);   // fondo crema + centrada
-
-        // panel izquierdo
-        jPanel_Izquierdo.setBackground(Estilos.AZUL_OSCURO);
-        Estilos.estilizarTitulo(jL_Tituo1);
-        jL_Tituo1.setFont(Estilos.fuente(java.awt.Font.PLAIN, 46));
-        jL_Tituo1.setForeground(Color.WHITE);
-        jP_Barra.setBackground(Estilos.NARANJA);
-        jL_Subtitulo.setText("<html>SISTEMA DE<br>CONTROL ESCOLAR</html>");
-        jL_Subtitulo.setFont(Estilos.fuente(java.awt.Font.PLAIN, 20));
-        jL_Subtitulo.setForeground(Estilos.AZUL_SUAVE);
-
-        // panel derecho
-        Estilos.estilizarFondo(jPanel_Derecho);
-        Estilos.estilizarEtiqueta(jL_Guia);
-        jL_Guia.setFont(Estilos.fuente(java.awt.Font.PLAIN, 20));
-        jL_Pie.setFont(Estilos.fuente(java.awt.Font.PLAIN, 14));
-        jL_Pie.setForeground(Estilos.GRIS_TEXTO);
-        jL_Pie.setHorizontalAlignment(SwingConstants.CENTER);
-
-        // tarjeta con sombra + botón
-        Estilos.estilizarPanelConSombra(jP_Tarjeta);
-        Estilos.estilizarBotonPrincipal(jBtt_Administrador1);
-        jBtt_Administrador1.setFont(Estilos.fuente(java.awt.Font.PLAIN, 28));
-        jBtt_Administrador1.setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
-        jBtt_Administrador1.setHorizontalTextPosition(SwingConstants.LEFT);
-        jBtt_Administrador1.setIconTextGap(14);
-        Estilos.icono(jBtt_Administrador1, FontAwesomeSolid.ARROW_RIGHT, 22);
-
         getRootPane().setDefaultButton(jBtt_Administrador1);   // Enter activa el botón
     }
 
@@ -60,18 +26,30 @@ public class VtnHome extends javax.swing.JFrame
 
         jPanel_Izquierdo = new javax.swing.JPanel();
         jL_Tituo1 = new javax.swing.JLabel();
+        estilos.Estilos.estilizarTitulo(jL_Tituo1);
         jP_Barra = new javax.swing.JPanel();
         jL_Subtitulo = new javax.swing.JLabel();
         jL_Pie = new javax.swing.JLabel();
         jPanel_Derecho = new javax.swing.JPanel();
+        estilos.Estilos.estilizarFondo(jPanel_Derecho); // fondo crema
         jL_Guia = new javax.swing.JLabel();
+        estilos.Estilos.estilizarEtiqueta(jL_Guia);
         jP_Tarjeta = new javax.swing.JPanel();
+        estilos.Estilos.estilizarPanelConSombra(jP_Tarjeta); // tarjeta con sombra
         jBtt_Administrador1 = new javax.swing.JButton();
+        estilos.Estilos.estilizarBotonPrincipal(jBtt_Administrador1);
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
+        setTitle("Sistema de Alumnos");
+        setResizable(false);
 
-        jL_Tituo1.setFont(new java.awt.Font("Segoe UI", 0, 36)); // NOI18N
+        jPanel_Izquierdo.setBackground(estilos.Estilos.AZUL_OSCURO);
+
+        jL_Tituo1.setFont(estilos.Estilos.fuente(java.awt.Font.PLAIN, 46));
+        jL_Tituo1.setForeground(java.awt.Color.WHITE);
         jL_Tituo1.setText("BIENVENIDO ...");
+
+        jP_Barra.setBackground(estilos.Estilos.NARANJA);
 
         javax.swing.GroupLayout jP_BarraLayout = new javax.swing.GroupLayout(jP_Barra);
         jP_Barra.setLayout(jP_BarraLayout);
@@ -84,8 +62,13 @@ public class VtnHome extends javax.swing.JFrame
             .addGap(0, 21, Short.MAX_VALUE)
         );
 
-        jL_Subtitulo.setText("\"SISTEMA DE CONTROL ESCOLAR\"");
+        jL_Subtitulo.setFont(estilos.Estilos.fuente(java.awt.Font.PLAIN, 20));
+        jL_Subtitulo.setForeground(estilos.Estilos.AZUL_SUAVE);
+        jL_Subtitulo.setText("<html>SISTEMA DE<br>CONTROL ESCOLAR</html>");
 
+        jL_Pie.setFont(estilos.Estilos.fuente(java.awt.Font.PLAIN, 14));
+        jL_Pie.setForeground(estilos.Estilos.GRIS_TEXTO);
+        jL_Pie.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         jL_Pie.setText("\"SISTEMA DE ALUMNOS\"");
 
         javax.swing.GroupLayout jPanel_IzquierdoLayout = new javax.swing.GroupLayout(jPanel_Izquierdo);
@@ -122,11 +105,17 @@ public class VtnHome extends javax.swing.JFrame
                 .addGap(15, 15, 15))
         );
 
+        jL_Guia.setFont(estilos.Estilos.fuente(java.awt.Font.PLAIN, 20));
         jL_Guia.setText("\"ACCEDE AL SISTEMA\"");
 
         jP_Tarjeta.setLayout(new java.awt.BorderLayout());
 
+        jBtt_Administrador1.setFont(estilos.Estilos.fuente(java.awt.Font.PLAIN, 28));
         jBtt_Administrador1.setText("CONTINUAR");
+        jBtt_Administrador1.setBorder(javax.swing.BorderFactory.createEmptyBorder(16, 20, 16, 20));
+        jBtt_Administrador1.setHorizontalTextPosition(javax.swing.SwingConstants.LEFT);
+        jBtt_Administrador1.setIconTextGap(14);
+        estilos.Estilos.icono(jBtt_Administrador1, org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.ARROW_RIGHT, 22);
         jBtt_Administrador1.addMouseListener(new java.awt.event.MouseAdapter()
         {
             public void mouseEntered(java.awt.event.MouseEvent evt)
@@ -194,7 +183,7 @@ public class VtnHome extends javax.swing.JFrame
                         .addGap(24, 24, 24))))
         );
 
-        pack();
+        setSize(new java.awt.Dimension(750, 505));
     }// </editor-fold>//GEN-END:initComponents
 
     private void jBtt_Administrador1MouseEntered(java.awt.event.MouseEvent evt)//GEN-FIRST:event_jBtt_Administrador1MouseEntered

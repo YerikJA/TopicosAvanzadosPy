@@ -252,6 +252,9 @@
                 <Property name="font" type="java.awt.Font" editor="org.netbeans.modules.form.RADConnectionPropertyEditor">
                   <Connection code="views.VtnAdministrador.TEXTO" type="code"/>
                 </Property>
+                <Property name="disabledTextColor" type="java.awt.Color" editor="org.netbeans.modules.form.RADConnectionPropertyEditor">
+                  <Connection code="views.VtnAdministrador.INACTIVO" type="code"/>
+                </Property>
                 <Property name="toolTipText" type="java.lang.String" value="Escribe un nombre, un No. de control o un correo (Ctrl+F)"/>
               </Properties>
               <AuxValues>
@@ -611,6 +614,45 @@
                             <Column editable="false" title="Semestre" type="java.lang.Integer"/>
                             <Column editable="false" title="Promedio" type="java.lang.Double"/>
                           </Table>
+                        </Property>
+                        <Property name="columnModel" type="javax.swing.table.TableColumnModel" editor="org.netbeans.modules.form.editors2.TableColumnModelEditor">
+                          <TableColumnModel selectionModel="0">
+                            <Column maxWidth="-1" minWidth="-1" prefWidth="110" resizable="true">
+                              <Title/>
+                              <Editor/>
+                              <Renderer editor="org.netbeans.modules.form.RADConnectionPropertyEditor">
+                                <Connection code="new views.VtnAdministrador.CeldaTabla(views.VtnAdministrador.CeldaTabla.TEXTO)" type="code"/>
+                              </Renderer>
+                            </Column>
+                            <Column maxWidth="-1" minWidth="-1" prefWidth="250" resizable="true">
+                              <Title/>
+                              <Editor/>
+                              <Renderer editor="org.netbeans.modules.form.RADConnectionPropertyEditor">
+                                <Connection code="new views.VtnAdministrador.CeldaTabla(views.VtnAdministrador.CeldaTabla.TEXTO)" type="code"/>
+                              </Renderer>
+                            </Column>
+                            <Column maxWidth="-1" minWidth="-1" prefWidth="330" resizable="true">
+                              <Title/>
+                              <Editor/>
+                              <Renderer editor="org.netbeans.modules.form.RADConnectionPropertyEditor">
+                                <Connection code="new views.VtnAdministrador.CeldaTabla(views.VtnAdministrador.CeldaTabla.TEXTO)" type="code"/>
+                              </Renderer>
+                            </Column>
+                            <Column maxWidth="-1" minWidth="-1" prefWidth="85" resizable="true">
+                              <Title/>
+                              <Editor/>
+                              <Renderer editor="org.netbeans.modules.form.RADConnectionPropertyEditor">
+                                <Connection code="new views.VtnAdministrador.CeldaTabla(views.VtnAdministrador.CeldaTabla.SEMESTRE)" type="code"/>
+                              </Renderer>
+                            </Column>
+                            <Column maxWidth="-1" minWidth="-1" prefWidth="90" resizable="true">
+                              <Title/>
+                              <Editor/>
+                              <Renderer editor="org.netbeans.modules.form.RADConnectionPropertyEditor">
+                                <Connection code="new views.VtnAdministrador.CeldaTabla(views.VtnAdministrador.CeldaTabla.PROMEDIO)" type="code"/>
+                              </Renderer>
+                            </Column>
+                          </TableColumnModel>
                         </Property>
                         <Property name="autoCreateRowSorter" type="boolean" value="true"/>
                         <Property name="font" type="java.awt.Font" editor="org.netbeans.modules.form.RADConnectionPropertyEditor">

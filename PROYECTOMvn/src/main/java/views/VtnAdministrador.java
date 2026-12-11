@@ -139,26 +139,11 @@ public class VtnAdministrador extends javax.swing.JFrame
     }
 
     /**
-     * Columnas de la tabla: anchos y celdas con espacio a los lados, renglones
-     * alternados, semestre centrado y promedio a la derecha. Al elegir un
-     * renglón se muestra la ficha del alumno.
+     * Al elegir un renglón se muestra la ficha del alumno. (Los anchos y las
+     * celdas de cada columna están en el .form: propiedad columnModel.)
      */
     private void configurarTabla()
     {
-        tabla.getColumnModel().getColumn(0).setPreferredWidth(110);
-        tabla.getColumnModel().getColumn(1).setPreferredWidth(250);
-        tabla.getColumnModel().getColumn(2).setPreferredWidth(330);
-        tabla.getColumnModel().getColumn(3).setPreferredWidth(85);
-        tabla.getColumnModel().getColumn(4).setPreferredWidth(90);
-
-        DefaultTableCellRenderer celda = new CeldaTabla(CeldaTabla.TEXTO);
-        for (int i = 0; i < 3; i++)
-        {
-            tabla.getColumnModel().getColumn(i).setCellRenderer(celda);
-        }
-        tabla.getColumnModel().getColumn(3).setCellRenderer(new CeldaTabla(CeldaTabla.SEMESTRE));
-        tabla.getColumnModel().getColumn(4).setCellRenderer(new CeldaTabla(CeldaTabla.PROMEDIO));
-
         tabla.getSelectionModel().addListSelectionListener(e ->
         {
             if (!e.getValueIsAdjusting())
@@ -439,6 +424,7 @@ public class VtnAdministrador extends javax.swing.JFrame
         pnlFiltros.add(lblBuscar, gridBagConstraints);
 
         txtBuscar.setFont(views.VtnAdministrador.TEXTO);
+        txtBuscar.setDisabledTextColor(views.VtnAdministrador.INACTIVO);
         txtBuscar.setToolTipText("Escribe un nombre, un No. de control o un correo (Ctrl+F)");
         txtBuscar.setMinimumSize(new java.awt.Dimension(150, txtBuscar.getPreferredSize().height));
         txtBuscar.setPreferredSize(new java.awt.Dimension(220, txtBuscar.getPreferredSize().height));
@@ -681,6 +667,19 @@ public class VtnAdministrador extends javax.swing.JFrame
         tabla.getTableHeader().setPreferredSize(new java.awt.Dimension(0, 40));
         tabla.getTableHeader().setToolTipText("Clic en un encabezado para ordenar");
         scrollTabla.setViewportView(tabla);
+        if (tabla.getColumnModel().getColumnCount() > 0)
+        {
+            tabla.getColumnModel().getColumn(0).setPreferredWidth(110);
+            tabla.getColumnModel().getColumn(0).setCellRenderer(new views.VtnAdministrador.CeldaTabla(views.VtnAdministrador.CeldaTabla.TEXTO));
+            tabla.getColumnModel().getColumn(1).setPreferredWidth(250);
+            tabla.getColumnModel().getColumn(1).setCellRenderer(new views.VtnAdministrador.CeldaTabla(views.VtnAdministrador.CeldaTabla.TEXTO));
+            tabla.getColumnModel().getColumn(2).setPreferredWidth(330);
+            tabla.getColumnModel().getColumn(2).setCellRenderer(new views.VtnAdministrador.CeldaTabla(views.VtnAdministrador.CeldaTabla.TEXTO));
+            tabla.getColumnModel().getColumn(3).setPreferredWidth(85);
+            tabla.getColumnModel().getColumn(3).setCellRenderer(new views.VtnAdministrador.CeldaTabla(views.VtnAdministrador.CeldaTabla.SEMESTRE));
+            tabla.getColumnModel().getColumn(4).setPreferredWidth(90);
+            tabla.getColumnModel().getColumn(4).setCellRenderer(new views.VtnAdministrador.CeldaTabla(views.VtnAdministrador.CeldaTabla.PROMEDIO));
+        }
         areaTabla.add(scrollTabla, "tabla");
 
         pnlAviso.setBackground(estilos.Estilos.CREMA_CLARO);
@@ -1437,7 +1436,6 @@ public class VtnAdministrador extends javax.swing.JFrame
             }
         }
 
-        txtBuscar.setDisabledTextColor(INACTIVO);
         for (JSpinner sp : new JSpinner[]
         {
             spMin, spMax
