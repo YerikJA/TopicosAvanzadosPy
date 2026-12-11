@@ -6,3 +6,7 @@
 .project
 .settings/
 .userlibraries
+
+# logs de la aplicacion y archivos de referencia
+PROYECTOMvn/logs/
+PROYECTOMvn/TP_U2_A6*.zip
