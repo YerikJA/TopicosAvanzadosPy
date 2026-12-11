@@ -19,7 +19,6 @@ public class VtnHome extends javax.swing.JFrame
     {
         initComponents();
         controllerGeneral = controller;
-        Estilos.estilizarVentana(this);   // fondo crema + centrada
         setTitle("Sistema de Alumnos");
         setResizable(false);
         Estilos.estilizarVentana(this);   // fondo crema + centrada
@@ -200,27 +199,22 @@ public class VtnHome extends javax.swing.JFrame
 
     private void jBtt_Administrador1MouseEntered(java.awt.event.MouseEvent evt)//GEN-FIRST:event_jBtt_Administrador1MouseEntered
     {//GEN-HEADEREND:event_jBtt_Administrador1MouseEntered
-        // TODO add your handling code here:
         jL_Tituo1.setText("BIENVENIDO ADMINISTRADOR");
     }//GEN-LAST:event_jBtt_Administrador1MouseEntered
 
     private void jBtt_Administrador1MouseExited(java.awt.event.MouseEvent evt)//GEN-FIRST:event_jBtt_Administrador1MouseExited
     {//GEN-HEADEREND:event_jBtt_Administrador1MouseExited
-        // TODO add your handling code here:
         jL_Tituo1.setText("BIENVENIDO ...");
     }//GEN-LAST:event_jBtt_Administrador1MouseExited
 
     private void jBtt_Administrador1ActionPerformed(java.awt.event.ActionEvent evt)//GEN-FIRST:event_jBtt_Administrador1ActionPerformed
     {//GEN-HEADEREND:event_jBtt_Administrador1ActionPerformed
-        log.info("Ingreso de administrador"); 
+        log.info("Ingreso de administrador");
         VtnAdministrador administrador = new VtnAdministrador(controllerGeneral);
         administrador.setVisible(true);
         this.dispose();
     }//GEN-LAST:event_jBtt_Administrador1ActionPerformed
 
-    /**
-     * @param args the command line arguments
-     */
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton jBtt_Administrador1;
     private javax.swing.JLabel jL_Guia;
