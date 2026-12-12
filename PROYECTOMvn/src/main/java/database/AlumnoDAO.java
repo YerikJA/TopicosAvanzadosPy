@@ -22,7 +22,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * CRUD de alumnos sobre el script del equipo 
+ * CRUD de alumnos sobre el script del equipo
+ *
  * @author yerik
  */
 public class AlumnoDAO
@@ -30,15 +31,16 @@ public class AlumnoDAO
 
     private static final Logger log = LoggerFactory.getLogger(AlumnoDAO.class);
 
-    
     private String faltaEnBase = null;
 
     public String getFaltaEnBase()
     {
-        return faltaEnBase;
+        return null;
     }
 
-    /** Revisa si existen la columna y la tabla nuevas. */
+    /**
+     * Revisa si existen la columna y la tabla nuevas.
+     */
     private void revisarBase(Connection con) throws SQLException
     {
         DatabaseMetaData md = con.getMetaData();
@@ -63,7 +65,10 @@ public class AlumnoDAO
         faltaEnBase = falta.isEmpty() ? null : String.join(" y ", falta);
     }
 
-    /** Antes de guardar: si falta algo en la base, se explica qué hacer (no un error de SQL). */
+    /**
+     * Antes de guardar: si falta algo en la base, se explica qué hacer (no un
+     * error de SQL).
+     */
     private void exigirBaseCompleta(Connection con) throws SQLException, AppException
     {
         revisarBase(con);
@@ -77,8 +82,6 @@ public class AlumnoDAO
     // =====================================================================
     // 1) SELECT
     // =====================================================================
-
-
     public List<AlumnoResumen> consultarPorCarrera(int idCarrera) throws AppException
     {
         List<AlumnoResumen> lista = new ArrayList<>();
@@ -110,7 +113,6 @@ public class AlumnoDAO
         return lista;
     }
 
-
     public List<ItemCatalogo> consultarMaterias(String noControl) throws AppException
     {
         List<ItemCatalogo> materias = new ArrayList<>();
@@ -138,7 +140,6 @@ public class AlumnoDAO
         return materias;
     }
 
-    
     public List<Alumno> consultarAlumnos() throws AppException
     {
         String sqlMaterias = "SELECT EM.NO_CONTROL, M.ID_MATERIA, M.MATERIA "
@@ -147,9 +148,9 @@ public class AlumnoDAO
                 + "ORDER BY M.MATERIA";
         String sqlAlumnos = "SELECT E.NO_CONTROL, E.NOMBRE, E.APELLIDO_PAT, E.APELLIDO_MAT, E.CORREO, "
                 + "E.ID_SEXO, S.SEXO, E.ID_CARRERA, C.CARRERA, E.SEMESTRE, E.PROMEDIO, "
-                + "%FECHA% AS FECHA_NACIMIENTO, ES.DETALLES AS ESTATUS, D.CALLE, D.CODIGO_POSTAL "
+                + "E.FECHA_NACIMIENTO, ES.DETALLES AS ESTATUS, D.CALLE, D.CODIGO_POSTAL "
                 + "FROM ESTUDIANTES E "
-                + "LEFT JOIN CAT_SEXOS S ON S.ID_SEXO = E.ID_SEXO "   // LEFT: si alguno no tiene sexo, igual aparece
+                + "LEFT JOIN CAT_SEXOS S ON S.ID_SEXO = E.ID_SEXO " // LEFT: si alguno no tiene sexo, igual aparece
                 + "JOIN CAT_CARRERAS C ON C.ID_CARRERA = E.ID_CARRERA "
                 + "JOIN CAT_ESTATUS ES ON ES.ID_ESTATUS = E.ID_ESTATUS "
                 + "LEFT JOIN DOMICILIOS D ON D.NO_CONTROL = E.NO_CONTROL "
@@ -161,24 +162,17 @@ public class AlumnoDAO
 
         try (Connection con = Conexion.obtenerConexion())
         {
-            // si la base aún no se actualizó, se leen los alumnos sin fecha ni materias
-            revisarBase(con);
-            boolean hayFecha = faltaEnBase == null || !faltaEnBase.contains("FECHA_NACIMIENTO");
-            boolean hayMaterias = faltaEnBase == null || !faltaEnBase.contains("ESTUDIANTE_MATERIA");
-            sqlAlumnos = sqlAlumnos.replace("%FECHA%", hayFecha ? "E.FECHA_NACIMIENTO" : "NULL");
 
-            if (hayMaterias)
+            try (PreparedStatement ps = con.prepareStatement(sqlMaterias); ResultSet rs = ps.executeQuery())
             {
-                try (PreparedStatement ps = con.prepareStatement(sqlMaterias); ResultSet rs = ps.executeQuery())
+                while (rs.next())
                 {
-                    while (rs.next())
-                    {
-                        materiasPorAlumno
-                                .computeIfAbsent(rs.getString("NO_CONTROL"), k -> new ArrayList<>())
-                                .add(new ItemCatalogo(rs.getInt("ID_MATERIA"), rs.getString("MATERIA")));
-                    }
+                    materiasPorAlumno
+                            .computeIfAbsent(rs.getString("NO_CONTROL"), k -> new ArrayList<>())
+                            .add(new ItemCatalogo(rs.getInt("ID_MATERIA"), rs.getString("MATERIA")));
                 }
             }
+
             try (PreparedStatement ps = con.prepareStatement(sqlAlumnos); ResultSet rs = ps.executeQuery())
             {
                 while (rs.next())
@@ -192,7 +186,7 @@ public class AlumnoDAO
                             rs.getString("APELLIDO_MAT"),
                             rs.getString("CORREO"),
                             rs.getString("ID_SEXO") == null ? null
-                                    : new Sexo(rs.getString("ID_SEXO").trim(), rs.getString("SEXO")),
+                            : new Sexo(rs.getString("ID_SEXO").trim(), rs.getString("SEXO")),
                             new ItemCatalogo(rs.getInt("ID_CARRERA"), rs.getString("CARRERA")),
                             rs.getInt("SEMESTRE"),
                             rs.getDouble("PROMEDIO"),
@@ -213,8 +207,6 @@ public class AlumnoDAO
     // =====================================================================
     // 2) INSERT
     // =====================================================================
-
-    
     public String insertar(Alumno alumno) throws AppException
     {
         String sqlEstudiante = "INSERT INTO ESTUDIANTES "
@@ -226,13 +218,14 @@ public class AlumnoDAO
 
         try (Connection con = Conexion.obtenerConexion())
         {
-            exigirBaseCompleta(con);
+
             con.setAutoCommit(false);
 
             // RETURN_GENERATED_KEYS = "devuélveme el AUTO_INCREMENT que se generó"
-            try (PreparedStatement psEst = con.prepareStatement(sqlEstudiante, Statement.RETURN_GENERATED_KEYS);
-                    PreparedStatement psDom = con.prepareStatement(sqlDomicilio);
-                    PreparedStatement psMat = con.prepareStatement(sqlMateria))
+            try (PreparedStatement psEst = con.prepareStatement(sqlEstudiante, new String[]
+            {
+                "NO_CONTROL"
+            }); PreparedStatement psDom = con.prepareStatement(sqlDomicilio); PreparedStatement psMat = con.prepareStatement(sqlMateria))
             {
                 // NOMBRE, APELLIDO_PAT, APELLIDO_MAT, CORREO, ID_SEXO, ID_CARRERA, PROMEDIO, SEMESTRE, FECHA_NACIMIENTO
                 //    1         2             3          4        5          6          7         8            9
@@ -244,7 +237,7 @@ public class AlumnoDAO
                 {
                     if (!llaves.next())
                     {
-                        throw new SQLException("MySQL no devolvió el No. de control generado.");
+                        throw new SQLException("Oracle no devolvió el No. de control generado.");
                     }
                     noControl = llaves.getString(1);
                 }
@@ -271,10 +264,9 @@ public class AlumnoDAO
     // =====================================================================
     // 3) UPDATE
     // =====================================================================
-
     /**
-     * Actualiza datos, domicilio y materias (el No. de control NO se cambia:
-     * es la llave). Las materias se reemplazan: se borran las que tenía y se
+     * Actualiza datos, domicilio y materias (el No. de control NO se cambia: es
+     * la llave). Las materias se reemplazan: se borran las que tenía y se
      * insertan las marcadas. Todo en una transacción.
      */
     public boolean actualizar(Alumno alumno) throws AppException
@@ -290,14 +282,10 @@ public class AlumnoDAO
 
         try (Connection con = Conexion.obtenerConexion())
         {
-            exigirBaseCompleta(con);
+
             con.setAutoCommit(false);
 
-            try (PreparedStatement psEst = con.prepareStatement(sqlEstudiante);
-                    PreparedStatement psDom = con.prepareStatement(sqlDomicilio);
-                    PreparedStatement psNuevoDom = con.prepareStatement(sqlNuevoDomicilio);
-                    PreparedStatement psBorrar = con.prepareStatement(sqlBorrarMaterias);
-                    PreparedStatement psMat = con.prepareStatement(sqlMateria))
+            try (PreparedStatement psEst = con.prepareStatement(sqlEstudiante); PreparedStatement psDom = con.prepareStatement(sqlDomicilio); PreparedStatement psNuevoDom = con.prepareStatement(sqlNuevoDomicilio); PreparedStatement psBorrar = con.prepareStatement(sqlBorrarMaterias); PreparedStatement psMat = con.prepareStatement(sqlMateria))
             {
                 // posiciones 1..9 = datos, 10 = NO_CONTROL del WHERE
                 llenarDatos(psEst, alumno, 1);
@@ -339,8 +327,6 @@ public class AlumnoDAO
     // =====================================================================
     // 4) DELETE  (baja LÓGICA)
     // =====================================================================
-
-   
     public boolean darBaja(String noControl) throws AppException
     {
         String sql = "UPDATE ESTUDIANTES SET ID_ESTATUS = 'BA' "
@@ -361,11 +347,10 @@ public class AlumnoDAO
     // =====================================================================
     // AUXILIARES (los usan INSERT y UPDATE)
     // =====================================================================
-
     /**
      * Llena NOMBRE, APELLIDO_PAT, APELLIDO_MAT, CORREO, ID_SEXO, ID_CARRERA,
-     * PROMEDIO, SEMESTRE y FECHA_NACIMIENTO (9 parámetros seguidos) a partir
-     * de la posición indicada.
+     * PROMEDIO, SEMESTRE y FECHA_NACIMIENTO (9 parámetros seguidos) a partir de
+     * la posición indicada.
      */
     private static void llenarDatos(PreparedStatement ps, Alumno a, int desde) throws SQLException
     {
@@ -384,7 +369,7 @@ public class AlumnoDAO
         ps.setDouble(desde + 6, a.getPromedio());
         ps.setInt(desde + 7, a.getSemestre());
         // LocalDate = solo la fecha, sin hora: no se recorre por zona horaria
-        ps.setObject(desde + 8, new java.sql.Date(a.getFechaNaciomiento().getTime()).toLocalDate());
+        ps.setDate(desde + 8, new java.sql.Date(a.getFechaNaciomiento().getTime()));
     }
 
     private static void insertarDomicilio(PreparedStatement psDom, Alumno a) throws SQLException
@@ -395,7 +380,9 @@ public class AlumnoDAO
         psDom.executeUpdate();
     }
 
-    /** Inserta todas las materias de una vez (batch = un solo viaje a la BD). */
+    /**
+     * Inserta todas las materias de una vez (batch = un solo viaje a la BD).
+     */
     private static void insertarMaterias(PreparedStatement psMat, Alumno a) throws SQLException
     {
         for (ItemCatalogo materia : a.getMaterias())
@@ -410,7 +397,9 @@ public class AlumnoDAO
         }
     }
 
-    /** "NOMBRE APELLIDO_PAT APELLIDO_MAT" sin espacios de sobra. */
+    /**
+     * "NOMBRE APELLIDO_PAT APELLIDO_MAT" sin espacios de sobra.
+     */
     private static String nombreCompleto(ResultSet rs) throws SQLException
     {
         StringBuilder sb = new StringBuilder();
@@ -427,14 +416,17 @@ public class AlumnoDAO
         return sb.toString();
     }
 
-    /** FECHA_NACIMIENTO leída como LocalDate (sin zona horaria). */
+    /**
+     * FECHA_NACIMIENTO leída como LocalDate (sin zona horaria).
+     */
     private static java.util.Date fecha(ResultSet rs) throws SQLException
     {
-        java.time.LocalDate f = rs.getObject("FECHA_NACIMIENTO", java.time.LocalDate.class);
-        return f == null ? null : java.sql.Date.valueOf(f);
+        return rs.getDate("FECHA_NACIMIENTO");
     }
 
-    /** NO_CONTROL es INT en la tabla; en Java se maneja como texto. */
+    /**
+     * NO_CONTROL es INT en la tabla; en Java se maneja como texto.
+     */
     private static int numero(String noControl) throws SQLException
     {
         try
