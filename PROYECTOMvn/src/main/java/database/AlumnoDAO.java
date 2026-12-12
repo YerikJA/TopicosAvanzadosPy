@@ -20,8 +20,8 @@ import model.ItemCatalogo;
 import model.Sexo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-/**
+import java.sql.CallableStatement;
+        /**
  * CRUD de alumnos sobre el script del equipo
  *
  * @author yerik
@@ -208,58 +208,61 @@ public class AlumnoDAO
     // 2) INSERT
     // =====================================================================
     public String insertar(Alumno alumno) throws AppException
+{
+    String sql = "{call SP_INSERTAR_ALUMNO(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)}";
+
+    try (Connection con = Conexion.obtenerConexion();
+         CallableStatement cs = con.prepareCall(sql))
     {
-        String sqlEstudiante = "INSERT INTO ESTUDIANTES "
-                + "(NOMBRE, APELLIDO_PAT, APELLIDO_MAT, CORREO, ID_SEXO, "
-                + "ID_CARRERA, PROMEDIO, SEMESTRE, FECHA_NACIMIENTO) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
-        String sqlDomicilio = "INSERT INTO DOMICILIOS (NO_CONTROL, CALLE, CODIGO_POSTAL) VALUES (?, ?, ?)";
-        String sqlMateria = "INSERT INTO ESTUDIANTE_MATERIA (NO_CONTROL, ID_MATERIA) VALUES (?, ?)";
-
-        try (Connection con = Conexion.obtenerConexion())
+        // 1..9: NOMBRE, APELLIDO_PAT, APELLIDO_MAT, CORREO, ID_SEXO, ID_CARRERA, PROMEDIO, SEMESTRE, FECHA_NACIMIENTO
+        cs.setString(1, alumno.getNombres());
+        cs.setString(2, alumno.getApellidoPat());
+        if (alumno.getApellidoMat() == null || alumno.getApellidoMat().isBlank())
         {
-
-            con.setAutoCommit(false);
-
-            // RETURN_GENERATED_KEYS = "devuélveme el AUTO_INCREMENT que se generó"
-            try (PreparedStatement psEst = con.prepareStatement(sqlEstudiante, new String[]
-            {
-                "NO_CONTROL"
-            }); PreparedStatement psDom = con.prepareStatement(sqlDomicilio); PreparedStatement psMat = con.prepareStatement(sqlMateria))
-            {
-                // NOMBRE, APELLIDO_PAT, APELLIDO_MAT, CORREO, ID_SEXO, ID_CARRERA, PROMEDIO, SEMESTRE, FECHA_NACIMIENTO
-                //    1         2             3          4        5          6          7         8            9
-                llenarDatos(psEst, alumno, 1);
-                psEst.executeUpdate();
-
-                String noControl;
-                try (ResultSet llaves = psEst.getGeneratedKeys())
-                {
-                    if (!llaves.next())
-                    {
-                        throw new SQLException("Oracle no devolvió el No. de control generado.");
-                    }
-                    noControl = llaves.getString(1);
-                }
-                alumno.setNo_control(noControl);
-
-                insertarDomicilio(psDom, alumno);
-                insertarMaterias(psMat, alumno);
-
-                con.commit();
-                log.info("INSERT alumno {} con No. de control {}", alumno.getNombre(), noControl);
-                return noControl;
-            } catch (SQLException e)
-            {
-                con.rollback();
-                alumno.setNo_control(null);
-                throw e;
-            }
-        } catch (SQLException e)
+            cs.setNull(3, Types.VARCHAR);
+        } else
         {
-            throw new AppException(MensajesError.traducir(e), e);
+            cs.setString(3, alumno.getApellidoMat());
         }
+        cs.setString(4, alumno.getCorreo().trim().toLowerCase());
+        cs.setString(5, alumno.getSexo().getId());
+        cs.setInt(6, alumno.getCarerra().getId());
+        cs.setDouble(7, alumno.getPromedio());
+        cs.setInt(8, alumno.getSemestre());
+        cs.setDate(9, new java.sql.Date(alumno.getFechaNaciomiento().getTime()));
+
+        // 10..11: domicilio
+        cs.setString(10, alumno.getDomicilio().getCalle());
+        cs.setString(11, alumno.getDomicilio().getCodigoPostal());
+
+        // 12: materias separadas por coma, ej. "1,2,3"
+        String materias = alumno.getMaterias().stream()
+                .map(m -> String.valueOf(m.getId()))
+                .collect(java.util.stream.Collectors.joining(","));
+        if (materias.isEmpty())
+        {
+            cs.setNull(12, Types.VARCHAR);
+        } else
+        {
+            cs.setString(12, materias);
+        }
+
+        // 13: OUT P_NO_CONTROL
+        cs.registerOutParameter(13, Types.NUMERIC);
+
+        cs.execute();
+
+        String noControl = String.valueOf(cs.getInt(13));
+        alumno.setNo_control(noControl);
+        log.info("INSERT alumno {} con No. de control {}", alumno.getNombre(), noControl);
+        return noControl;
+
+    } catch (SQLException e)
+    {
+        alumno.setNo_control(null);
+        throw new AppException(MensajesError.traducir(e), e);
     }
+}
 
     // =====================================================================
     // 3) UPDATE
