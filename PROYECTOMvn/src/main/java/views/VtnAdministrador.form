@@ -10,7 +10,6 @@
   </Properties>
   <SyntheticProperties>
     <SyntheticProperty name="formSizePolicy" type="int" value="2"/>
-    <SyntheticProperty name="generateCenter" type="boolean" value="false"/>
   </SyntheticProperties>
   <AuxValues>
     <AuxValue name="FormSettings_autoResourcing" type="java.lang.Integer" value="0"/>
@@ -22,6 +21,7 @@
     <AuxValue name="FormSettings_listenerGenerationStyle" type="java.lang.Integer" value="0"/>
     <AuxValue name="FormSettings_variablesLocal" type="java.lang.Boolean" value="false"/>
     <AuxValue name="FormSettings_variablesModifier" type="java.lang.Integer" value="2"/>
+    <AuxValue name="designerSize" type="java.awt.Dimension" value="-84,-19,0,5,115,114,0,18,106,97,118,97,46,97,119,116,46,68,105,109,101,110,115,105,111,110,65,-114,-39,-41,-84,95,68,20,2,0,2,73,0,6,104,101,105,103,104,116,73,0,5,119,105,100,116,104,120,112,0,0,1,44,0,0,1,-112"/>
   </AuxValues>
 
   <Layout class="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout"/>
@@ -120,7 +120,6 @@
                       </Properties>
 
                       <Layout class="org.netbeans.modules.form.compat2.layouts.DesignFlowLayout">
-                        <Property name="alignment" type="int" value="1"/>
                         <Property name="horizontalGap" type="int" value="6"/>
                         <Property name="verticalGap" type="int" value="4"/>
                       </Layout>
@@ -258,8 +257,8 @@
                 <Property name="toolTipText" type="java.lang.String" value="Escribe un nombre, un No. de control o un correo (Ctrl+F)"/>
               </Properties>
               <AuxValues>
-                <AuxValue name="JavaCodeGenerator_CreateCodePost" type="java.lang.String" value="estilos.Estilos.estilizarCampo(txtBuscar);"/>
                 <AuxValue name="JavaCodeGenerator_CreateCodeCustom" type="java.lang.String" value="campoTexto(&quot;Nombre, No. de control o correo&quot;, 22)"/>
+                <AuxValue name="JavaCodeGenerator_CreateCodePost" type="java.lang.String" value="estilos.Estilos.estilizarCampo(txtBuscar);"/>
                 <AuxValue name="JavaCodeGenerator_InitCodePost" type="java.lang.String" value="txtBuscar.setMinimumSize(new java.awt.Dimension(150, txtBuscar.getPreferredSize().height));&#xa;txtBuscar.setPreferredSize(new java.awt.Dimension(220, txtBuscar.getPreferredSize().height));"/>
               </AuxValues>
               <Constraints>
@@ -439,10 +438,10 @@
                 <Property name="toolTipText" type="java.lang.String" value="Quitar todos los filtros"/>
                 <Property name="borderPainted" type="boolean" value="false"/>
                 <Property name="contentAreaFilled" type="boolean" value="false"/>
-                <Property name="focusPainted" type="boolean" value="false"/>
                 <Property name="cursor" type="java.awt.Cursor" editor="org.netbeans.modules.form.RADConnectionPropertyEditor">
                   <Connection code="java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR)" type="code"/>
                 </Property>
+                <Property name="focusPainted" type="boolean" value="false"/>
                 <Property name="margin" type="java.awt.Insets" editor="org.netbeans.modules.form.RADConnectionPropertyEditor">
                   <Connection code="new java.awt.Insets(0, 0, 0, 0)" type="code"/>
                 </Property>
@@ -478,7 +477,6 @@
 
       <Layout class="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout">
         <Property name="horizontalGap" type="int" value="14"/>
-        <Property name="verticalGap" type="int" value="0"/>
       </Layout>
       <SubComponents>
         <Container class="javax.swing.JPanel" name="pnlAvisoBase">
@@ -501,7 +499,6 @@
 
           <Layout class="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout">
             <Property name="horizontalGap" type="int" value="12"/>
-            <Property name="verticalGap" type="int" value="0"/>
           </Layout>
           <SubComponents>
             <Component class="javax.swing.JLabel" name="lblAvisoBase">
@@ -663,7 +660,6 @@
                         </Property>
                         <Property name="fillsViewportHeight" type="boolean" value="true"/>
                         <Property name="rowHeight" type="int" value="40"/>
-                        <Property name="showVerticalLines" type="boolean" value="false"/>
                         <Property name="gridColor" type="java.awt.Color" editor="org.netbeans.modules.form.RADConnectionPropertyEditor">
                           <Connection code="new java.awt.Color(0xE3EEEE)" type="code"/>
                         </Property>
@@ -781,7 +777,6 @@
                       </Constraints>
 
                       <Layout class="org.netbeans.modules.form.compat2.layouts.DesignFlowLayout">
-                        <Property name="alignment" type="int" value="1"/>
                         <Property name="horizontalGap" type="int" value="12"/>
                         <Property name="verticalGap" type="int" value="0"/>
                       </Layout>
@@ -975,7 +970,6 @@
 
                               <Layout class="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout">
                                 <Property name="horizontalGap" type="int" value="12"/>
-                                <Property name="verticalGap" type="int" value="0"/>
                               </Layout>
                               <SubComponents>
                                 <Container class="javax.swing.JPanel" name="pnlIdentidadFicha">
@@ -989,7 +983,6 @@
                                   </Constraints>
 
                                   <Layout class="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout">
-                                    <Property name="horizontalGap" type="int" value="0"/>
                                     <Property name="verticalGap" type="int" value="4"/>
                                   </Layout>
                                   <SubComponents>
@@ -1020,7 +1013,6 @@
 
                                       <Layout class="org.netbeans.modules.form.compat2.layouts.DesignGridLayout">
                                         <Property name="columns" type="int" value="1"/>
-                                        <Property name="horizontalGap" type="int" value="0"/>
                                         <Property name="rows" type="int" value="0"/>
                                         <Property name="verticalGap" type="int" value="2"/>
                                       </Layout>
@@ -1143,7 +1135,6 @@
                               </Constraints>
 
                               <Layout class="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout">
-                                <Property name="horizontalGap" type="int" value="0"/>
                                 <Property name="verticalGap" type="int" value="3"/>
                               </Layout>
                               <SubComponents>
@@ -1198,7 +1189,6 @@
                                 <Property name="columns" type="int" value="2"/>
                                 <Property name="horizontalGap" type="int" value="12"/>
                                 <Property name="rows" type="int" value="1"/>
-                                <Property name="verticalGap" type="int" value="0"/>
                               </Layout>
                               <SubComponents>
                                 <Container class="javax.swing.JPanel" name="pnlDatoSemestre">
@@ -1207,7 +1197,6 @@
                                   </Properties>
 
                                   <Layout class="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout">
-                                    <Property name="horizontalGap" type="int" value="0"/>
                                     <Property name="verticalGap" type="int" value="3"/>
                                   </Layout>
                                   <SubComponents>
@@ -1254,7 +1243,6 @@
                                   </Properties>
 
                                   <Layout class="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout">
-                                    <Property name="horizontalGap" type="int" value="0"/>
                                     <Property name="verticalGap" type="int" value="3"/>
                                   </Layout>
                                   <SubComponents>
@@ -1308,7 +1296,6 @@
                               </Constraints>
 
                               <Layout class="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout">
-                                <Property name="horizontalGap" type="int" value="0"/>
                                 <Property name="verticalGap" type="int" value="3"/>
                               </Layout>
                               <SubComponents>
@@ -1360,7 +1347,6 @@
                               </Constraints>
 
                               <Layout class="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout">
-                                <Property name="horizontalGap" type="int" value="0"/>
                                 <Property name="verticalGap" type="int" value="3"/>
                               </Layout>
                               <SubComponents>
@@ -1412,7 +1398,6 @@
                               </Constraints>
 
                               <Layout class="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout">
-                                <Property name="horizontalGap" type="int" value="0"/>
                                 <Property name="verticalGap" type="int" value="3"/>
                               </Layout>
                               <SubComponents>
@@ -1464,7 +1449,6 @@
                               </Constraints>
 
                               <Layout class="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout">
-                                <Property name="horizontalGap" type="int" value="0"/>
                                 <Property name="verticalGap" type="int" value="3"/>
                               </Layout>
                               <SubComponents>
@@ -1550,7 +1534,6 @@
                         <Property name="columns" type="int" value="2"/>
                         <Property name="horizontalGap" type="int" value="10"/>
                         <Property name="rows" type="int" value="1"/>
-                        <Property name="verticalGap" type="int" value="0"/>
                       </Layout>
                       <SubComponents>
                         <Component class="javax.swing.JButton" name="btnFEditar">
@@ -1646,7 +1629,7 @@
                         <Property name="foreground" type="java.awt.Color" editor="org.netbeans.modules.form.RADConnectionPropertyEditor">
                           <Connection code="estilos.Estilos.GRIS_TEXTO" type="code"/>
                         </Property>
-                        <Property name="text" type="java.lang.String" value="&lt;html&gt;&lt;div style='text-align:center;width:250px'&gt;Haz clic en un alumno de la tabla para ver aqu&#xed; sus datos. Despu&#xe9;s podr&#xe1;s &lt;b&gt;editarlo&lt;/b&gt; o &lt;b&gt;darlo de baja&lt;/b&gt;.&lt;/div&gt;&lt;/html&gt;"/>
+                        <Property name="text" type="java.lang.String" value="&lt;html&gt;&lt;div style=&apos;text-align:center;width:250px&apos;&gt;Haz clic en un alumno de la tabla para ver aqu&#xed; sus datos. Despu&#xe9;s podr&#xe1;s &lt;b&gt;editarlo&lt;/b&gt; o &lt;b&gt;darlo de baja&lt;/b&gt;.&lt;/div&gt;&lt;/html&gt;"/>
                       </Properties>
                       <Constraints>
                         <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignGridBagLayout" value="org.netbeans.modules.form.compat2.layouts.DesignGridBagLayout$GridBagConstraintsDescription">

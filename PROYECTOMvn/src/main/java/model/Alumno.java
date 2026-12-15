@@ -45,7 +45,7 @@ public class Alumno
         return no_control;
     }
 
-    /** Lo usa el DAO para poner el No. de control que generó MySQL. */
+    /** Lo usa el DAO para poner el No. de control que generó oracle */
     public void setNo_control(String no_control)
     {
         this.no_control = no_control;

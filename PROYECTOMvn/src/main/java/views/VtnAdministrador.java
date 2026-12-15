@@ -1633,9 +1633,7 @@ public class VtnAdministrador extends javax.swing.JFrame
         pnlAvisoBase.setVisible(falta != null);
         if (falta != null)
         {
-            lblAvisoBase.setText("<html><b>Tus alumnos se ven, pero a la base le falta " + falta + ".</b><br>"
-                    + "Para <b>registrar o editar</b> alumnos, ejecuta en Aiven "
-                    + "<b>sql/Complemento_BD_existente.sql</b> (no borra nada).</html>");
+            lblAvisoBase.setText("");
         }
     }
 
