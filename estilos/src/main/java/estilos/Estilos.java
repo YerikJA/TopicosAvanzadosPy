@@ -35,36 +35,19 @@ import javax.swing.text.JTextComponent;
 import org.kordamp.ikonli.Ikon;
 import org.kordamp.ikonli.swing.FontIcon;
 
-/**
- * Estilos compartidos de todo el proyecto (basado en el diseño "ALUMNOS").
- * Llamar SIEMPRE despues de initComponents().
- *
- * RESUMEN Ventana ........ estilizarVentana Paneles ........ estilizarPanel,
- * estilizarPanelConSombra, estilizarFondo Textos ......... estilizarTitulo,
- * estilizarSubtitulo, estilizarEtiqueta, estilizarBarraSeccion,
- * estilizarEtiquetaOpcional Botones ........ estilizarBoton,
- * estilizarBotonPrincipal Menu lateral ... estilizarMenu, agregarSubtitulo,
- * seleccionar Pestañas ....... estilizarPestanas, seleccionar Campos .........
- * estilizarCampo, estilizarCombo, estilizarFecha, estilizarSpinner,
- * estilizarScroll, estilizarTabla Iconos ......... icono (escalado nitido)
- *
- * NOTA: Impact no tiene negrita real, por eso SIEMPRE se usa Font.PLAIN.
- */
 public class Estilos
 {
 
-    // ---------- COLORES ----------
-    public static final Color CREMA = new Color(0xF7F6F4);        // fondo general (blanco hueso)
-    public static final Color CREMA_CLARO = new Color(0xFFFFFF);  // paneles y campos (blanco)
-    public static final Color AZUL = new Color(0x1F7A86);         // titulos grandes, sombra (verde azulado medio)
-    public static final Color AZUL_OSCURO = new Color(0x0B3036);  // etiquetas, pestañas (verde oscuro)
-    public static final Color NARANJA = new Color(0x31ACBE);      // acento, boton principal (turquesa)
-    public static final Color NEGRO = new Color(0x08292D);        // texto y bordes (casi negro verdoso)
-    public static final Color GRIS_TEXTO = new Color(0x7D9999);   // placeholders (gris verdoso)
-    public static final Color AZUL_SUAVE = new Color(0xCDE7EC);   // boton activo (tono tenue)
-    public static final Color HOVER_SUAVE = new Color(0xE8F3F5);  // al pasar el mouse en el menu
+    public static final Color CREMA = new Color(0xF7F6F4);
+    public static final Color CREMA_CLARO = new Color(0xFFFFFF);
+    public static final Color AZUL = new Color(0x1F7A86);
+    public static final Color AZUL_OSCURO = new Color(0x0B3036);
+    public static final Color NARANJA = new Color(0x31ACBE);
+    public static final Color NEGRO = new Color(0x08292D);
+    public static final Color GRIS_TEXTO = new Color(0x7D9999);
+    public static final Color AZUL_SUAVE = new Color(0xCDE7EC);
+    public static final Color HOVER_SUAVE = new Color(0xE8F3F5);
 
-    // ---------- FUENTES ----------
     private static final String FAMILIA = elegirFamilia(
             "Bebas Neue", "Barlow Condensed", "Impact", "Arial Narrow", "Arial");
 
@@ -88,7 +71,6 @@ public class Estilos
         return new Font(FAMILIA, estilo, tam);
     }
 
-    // ---------- BORDES ----------
     public static Border borde(int grosor)
     {
         return BorderFactory.createLineBorder(NEGRO, grosor);
@@ -101,9 +83,6 @@ public class Estilos
                 BorderFactory.createEmptyBorder(vertical, horizontal, vertical, horizontal));
     }
 
-    /**
-     * Borde negro con sombra azul desplazada abajo y a la derecha.
-     */
     private static class BordeSombra implements Border
     {
 
@@ -119,15 +98,12 @@ public class Estilos
         @Override
         public void paintBorder(Component c, Graphics g, int x, int y, int w, int h)
         {
-            // 1) limpiar las franjas donde va la sombra
             g.setColor(CREMA);
             g.fillRect(x + w - desfase, y, desfase, h);
             g.fillRect(x, y + h - desfase, w, desfase);
-            // 2) sombra azul
             g.setColor(AZUL);
             g.fillRect(x + w - desfase, y + desfase, desfase, h - desfase);
             g.fillRect(x + desfase, y + h - desfase, w - desfase, desfase);
-            // 3) borde negro
             g.setColor(NEGRO);
             int cw = w - desfase;
             int ch = h - desfase;
@@ -150,20 +126,12 @@ public class Estilos
         }
     }
 
-    // ---------- VENTANA ----------
-    /**
-     * Fondo crema, centrada en pantalla.
-     */
     public static void estilizarVentana(JFrame ventana)
     {
         ventana.getContentPane().setBackground(CREMA);
         ventana.setLocationRelativeTo(null);
     }
 
-    // ---------- PANELES ----------
-    /**
-     * Panel de contenido: fondo blanco con borde negro.
-     */
     public static void estilizarPanel(JPanel p)
     {
         p.setOpaque(true);
@@ -171,10 +139,6 @@ public class Estilos
         p.setBorder(borde(3));
     }
 
-    /**
-     * Panel de contenido con borde negro y sombra azul (como el diseño). Usar
-     * SOLO en el panel de afuera; el de adentro va sin borde.
-     */
     public static void estilizarPanelConSombra(JPanel p)
     {
         p.setOpaque(true);
@@ -182,37 +146,24 @@ public class Estilos
         p.setBorder(new BordeSombra(3, 10));
     }
 
-    /**
-     * Panel sin borde con el fondo crema general (contenedores).
-     */
     public static void estilizarFondo(JPanel p)
     {
         p.setOpaque(true);
         p.setBackground(CREMA);
     }
 
-    // ---------- TEXTOS ----------
-    /**
-     * Titulo grande azul (ej. "ALUMNOS", "BIENVENIDO").
-     */
     public static void estilizarTitulo(JLabel l)
     {
         l.setFont(fuente(Font.PLAIN, 64));
         l.setForeground(AZUL);
     }
 
-    /**
-     * Subtitulo de pantalla en negro (ej. "CUENTA Y EXTRAS").
-     */
     public static void estilizarSubtitulo(JLabel l)
     {
         l.setFont(fuente(Font.PLAIN, 36));
         l.setForeground(NEGRO);
     }
 
-    /**
-     * Etiqueta de campo en azul oscuro (ej. "TELEFONO", "ESTATUS").
-     */
     public static void estilizarEtiqueta(JLabel l)
     {
         l.setFont(fuente(Font.PLAIN, 16));
@@ -220,10 +171,6 @@ public class Estilos
         l.setText(l.getText().toUpperCase());
     }
 
-    /**
-     * Barra negra de seccion (ej. "CUENTA DE LA PLATAFORMA"). Se usa sobre un
-     * JLabel.
-     */
     public static void estilizarBarraSeccion(JLabel l)
     {
         l.setOpaque(true);
@@ -233,9 +180,6 @@ public class Estilos
         l.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
     }
 
-    /**
-     * Etiqueta turquesa pequeña (ej. "OPCIONAL").
-     */
     public static void estilizarEtiquetaOpcional(JLabel l)
     {
         l.setOpaque(true);
@@ -247,18 +191,11 @@ public class Estilos
         l.setText(l.getText().toUpperCase());
     }
 
-    // ---------- BOTONES ----------
-    /**
-     * Boton normal: blanco, borde negro, turquesa al pasar el mouse.
-     */
     public static void estilizarBoton(JButton b)
     {
         aplicarBoton(b, CREMA_CLARO, NEGRO);
     }
 
-    /**
-     * Boton principal (ej. "DAR DE ALTA", "GUARDAR Y CONTINUAR"): turquesa.
-     */
     public static void estilizarBotonPrincipal(JButton b)
     {
         aplicarBoton(b, NARANJA, NEGRO);
@@ -292,7 +229,6 @@ public class Estilos
     {
         b.setFont(fuente(Font.PLAIN, tam));
         b.setFocusPainted(false);
-        // Estas dos lineas quitan el degradado azul de Swing:
         b.setContentAreaFilled(false);
         b.setOpaque(true);
         b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -300,25 +236,14 @@ public class Estilos
         b.setIconTextGap(10);
     }
 
-    // ---------- GRUPOS DE BOTONES: MENU Y PESTAÑAS ----------
-    /**
-     * Menu lateral (ALTA, CONSULTA, EDICION, BAJA). Ninguno queda marcado al
-     * inicio. Al hacer clic, el boton queda activo: fondo azul tenue, texto
-     * azul oscuro y borde turquesa.
-     */
     public static void estilizarMenu(JButton... botones)
     {
         estilizarGrupo(botones, 22,
-                CREMA_CLARO, NEGRO, NEGRO, // normal: fondo, texto, borde
-                HOVER_SUAVE, // hover
-                AZUL_SUAVE, AZUL_OSCURO, NARANJA);  // activo: fondo, texto, borde
+                CREMA_CLARO, NEGRO, NEGRO,
+                HOVER_SUAVE,
+                AZUL_SUAVE, AZUL_OSCURO, NARANJA);
     }
 
-    /**
-     * Pestañas (1. DATOS PRINCIPALES, 2. MATERIAS Y PROMEDIO, 3. CUENTA Y
-     * EXTRAS). Normal: azul oscuro con texto blanco. Activa: azul tenue con
-     * texto azul oscuro.
-     */
     public static void estilizarPestanas(JButton... botones)
     {
         estilizarGrupo(botones, 20,
@@ -327,19 +252,11 @@ public class Estilos
                 AZUL_SUAVE, AZUL_OSCURO, NARANJA);
     }
 
-    /**
-     * Subtitulo en cursiva que aparece debajo del texto SOLO cuando el boton
-     * del menu esta activo (ej. "REGISTRAR ALUMNO NUEVO" bajo ALTA).
-     */
     public static void agregarSubtitulo(JButton b, String subtitulo)
     {
         b.putClientProperty("subtitulo", subtitulo);
     }
 
-    /**
-     * Marca un boton de menu o pestaña como activo desde codigo (y desmarca los
-     * demas de su grupo). Util al avanzar con "GUARDAR Y CONTINUAR" o "ATRAS".
-     */
     public static void seleccionar(JButton b)
     {
         Object g = b.getClientProperty("grupo");
@@ -417,10 +334,6 @@ public class Estilos
         }
     }
 
-    // ---------- CAMPOS ----------
-    /**
-     * Sirve para JTextField, JPasswordField, JTextArea, etc.
-     */
     public static void estilizarCampo(JTextComponent c)
     {
         c.setFont(fuente(Font.PLAIN, 18));
@@ -442,13 +355,11 @@ public class Estilos
 
     public static void estilizarFecha(com.toedter.calendar.JDateChooser dateChooser)
     {
-        // Fuente y colores generales del contenedor
         dateChooser.setFont(fuente(Font.PLAIN, 18));
         dateChooser.setBackground(CREMA_CLARO);
         dateChooser.setForeground(NEGRO);
         dateChooser.setBorder(borde(2));
 
-        // Componente de texto interno y boton desplegable del calendario
         for (Component comp : dateChooser.getComponents())
         {
             if (comp instanceof javax.swing.JTextField)
@@ -484,7 +395,6 @@ public class Estilos
             tf.setForeground(NEGRO);
             tf.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
         }
-        // flechitas arriba/abajo
         for (Component c : s.getComponents())
         {
             if (c instanceof JButton)
@@ -504,10 +414,6 @@ public class Estilos
         sp.setBorder(borde(2));
     }
 
-    // ---------- TABLAS ----------
-    /**
-     * Encabezado negro, filas separadas, seleccion turquesa.
-     */
     public static void estilizarTabla(JTable t)
     {
         t.setFont(fuente(Font.PLAIN, 16));
@@ -526,17 +432,6 @@ public class Estilos
         header.setOpaque(true);
     }
 
-    // ---------- ICONOS ----------
-    /**
-     * Carga un icono y lo escala con buena calidad (reduce por pasos para que
-     * no se vea borroso). Usar imagenes de 64 px o mas, con fondo transparente.
-     *
-     * Ejemplo: boton.setIcon(Estilos.icono("/img/alta.png", 24));
-     *
-     * @param ruta ruta dentro del classpath, empezando con "/"
-     * @param tam alto/ancho final en pixeles
-     * @return el icono, o null si no se encontro la imagen
-     */
     public static ImageIcon icono(String ruta, int tam)
     {
         URL url = Estilos.class.getResource(ruta);
@@ -550,7 +445,6 @@ public class Estilos
             BufferedImage img = ImageIO.read(url);
             double prop = (double) img.getHeight() / img.getWidth();
             int w = img.getWidth();
-            // reducir a la mitad mientras se pueda: queda mucho mas nitido
             while (w / 2 >= tam)
             {
                 w /= 2;
@@ -565,10 +459,6 @@ public class Estilos
         }
     }
 
-    /**
-     * Icono vectorial para botones: sigue el color del texto (hover, activo,
-     * etc).
-     */
     public static void icono(AbstractButton b, Ikon ikon, int tam)
     {
         FontIcon fi = FontIcon.of(ikon, tam, b.getForeground());
@@ -576,9 +466,6 @@ public class Estilos
         b.addPropertyChangeListener("foreground", e -> fi.setIconColor(b.getForeground()));
     }
 
-    /**
-     * Icono vectorial para etiquetas.
-     */
     public static void icono(JLabel l, Ikon ikon, int tam)
     {
         l.setIcon(FontIcon.of(ikon, tam, l.getForeground()));

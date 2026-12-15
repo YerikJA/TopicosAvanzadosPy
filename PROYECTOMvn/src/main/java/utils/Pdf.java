@@ -21,11 +21,6 @@ import org.openpdf.text.pdf.PdfPTable;
 import org.openpdf.text.pdf.PdfWriter;
 
 /**
- * Reporte PDF de los alumnos que se ven en la tabla.
- *
- * Solo ESCRIBE el archivo; no muestra ventanas. Así se puede llamar desde un
- * SwingWorker (otro hilo) y la ventana avisa al terminar.
- *
  * @author yerik
  */
 public class Pdf
@@ -34,14 +29,6 @@ public class Pdf
     private static final Color OSCURO = new Color(0x08292D);
     private static final Color ALTERNO = new Color(0xF4F9FA);
 
-    /**
-     * Genera el PDF en la carpeta Documentos del usuario (o en su carpeta
-     * personal si no hay Documentos).
-     *
-     * @param lista alumnos en el orden de la tabla
-     * @param filtros texto con los filtros aplicados (va en el encabezado)
-     * @return el archivo creado
-     */
     public static File generarPdf(List<Alumno> lista, String filtros) throws DocumentException, IOException
     {
         File carpeta = new File(System.getProperty("user.home"), "Documents");
@@ -52,12 +39,9 @@ public class Pdf
         String fecha = new SimpleDateFormat("yyyy-MM-dd_HHmm").format(new Date());
         File archivo = new File(carpeta, "ReporteAlumnos_" + fecha + ".pdf");
 
-        // 1. Instanciar el documento (tamaño carta, horizontal: cabe la carrera completa)
         Document documento = new Document(PageSize.LETTER.rotate(), 36, 36, 36, 36);
         try
         {
-            // 2. El "tubo" (FileOutputStream) guarda el archivo en la PC.
-            //    Lo cierra documento.close(), por eso no va en un try-with-resources.
             PdfWriter.getInstance(documento, new FileOutputStream(archivo));
             documento.open();
 
@@ -75,7 +59,6 @@ public class Pdf
             sub.setSpacingAfter(14);
             documento.add(sub);
 
-            // 3. Tabla de 7 columnas
             String[] columnas =
             {
                 "No. control", "Nombre", "Carrera", "Sem.", "Promedio", "Correo", "Domicilio"
@@ -86,7 +69,7 @@ public class Pdf
             {
                 9, 19, 20, 5, 7, 18, 22
             });
-            tabla.setHeaderRows(1); // el encabezado se repite en cada hoja
+            tabla.setHeaderRows(1);
 
             for (String c : columnas)
             {
@@ -96,7 +79,6 @@ public class Pdf
                 tabla.addCell(celda);
             }
 
-            // 4. Un renglón por alumno (renglones alternados para leerlo fácil)
             int fila = 0;
             for (Alumno a : lista)
             {
@@ -113,7 +95,6 @@ public class Pdf
             documento.add(tabla);
         } finally
         {
-            // 5. Cerrar el documento (obligatorio para que se guarde completo)
             if (documento.isOpen())
             {
                 documento.close();

@@ -20,7 +20,7 @@ public class Alumno
     private final Date fechaNaciomiento;
     private final List<ItemCatalogo> materias;
     private final Domicilio domicilio;
-    private String estatus = "ACTIVO"; // texto de CAT_ESTATUS (ACTIVO, EGRESADO...)
+    private String estatus = "ACTIVO";
 
     public Alumno(String no_control, String nombres, String apellidoPat, String apellidoMat,
             String correo, Sexo sexo, ItemCatalogo carerra, int semestre, double promedio,
@@ -45,13 +45,11 @@ public class Alumno
         return no_control;
     }
 
-    /** Lo usa el DAO para poner el No. de control que generó oracle */
     public void setNo_control(String no_control)
     {
         this.no_control = no_control;
     }
 
-    /** Nombre completo: "NOMBRE APELLIDO_PAT APELLIDO_MAT" sin espacios de sobra. */
     public String getNombre()
     {
         StringBuilder sb = new StringBuilder();

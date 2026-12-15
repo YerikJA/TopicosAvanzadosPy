@@ -5,7 +5,7 @@ import exception.AppException;
 import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.util.*;
-import java.util.List; // java.awt también tiene una List
+import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.function.*;
 import javax.swing.*;
@@ -13,29 +13,6 @@ import model.*;
 import org.slf4j.*;
 import validaciones.ValidadorAlumno;
 
-/**
- * ALTA de un alumno en 3 pasos, DENTRO de la ventana principal (no es una
- * ventana emergente: VtnAdministrador lo pone en el lugar de la tabla):
- *
- * 1) Datos personales: nombre, apellidos, fecha de nacimiento, sexo y correo.
- * 2) Domicilio: calle con número y código postal.
- * 3) Datos académicos: carrera, semestre, promedio y materias.
- *
- * El diseño está en PnlAlumno.form (ábrelo con el diseñador de NetBeans). Los
- * campos se crean ahí; después VtnAdministrador.prepararCampos() pone las
- * opciones de los combos y las casillas de materias.
- *
- * - "Siguiente" solo avanza si el paso está bien; si no, marca en rojo qué
- * corregir y pone el cursor ahí.
- * - El No. de control NO se pide: lo genera la base de datos y se muestra al
- * guardar.
- * - Guardar se hace en OTRO HILO (SwingWorker): la ventana no se congela y el
- * botón dice "Guardando..." mientras tanto.
- *
- * Al guardar avisa a VtnAdministrador con "alTerminar(alumno)" y pregunta qué
- * sigue: volver a la lista (opción por defecto) o registrar otro. Para salir
- * llama "alTerminar(null)". Enter = Siguiente / Guardar, Esc = Cancelar.
- */
 public class PnlAlumno extends javax.swing.JPanel
 {
 
@@ -54,12 +31,12 @@ public class PnlAlumno extends javax.swing.JPanel
     };
 
     private final AlumnoController controller;
-    private final JComponent[] campos;          // los 12 campos (para limpiar, bloquear, etc.)
-    private final Consumer<Alumno> alTerminar; // se llama al guardar (alumno) o cancelar (null)
+    private final JComponent[] campos;
+    private final Consumer<Alumno> alTerminar;
 
     private int pasoActual = 1;
     private boolean guardando = false;
-    private IntConsumer alCambiarPaso;      // avisa a la ventana en qué paso vamos
+    private IntConsumer alCambiarPaso;
 
     public PnlAlumno(AlumnoController controller, List<ItemCatalogo> carreras,
             List<ItemCatalogo> materias, List<Sexo> sexos, Consumer<Alumno> alTerminar)
@@ -68,14 +45,12 @@ public class PnlAlumno extends javax.swing.JPanel
         this.alTerminar = alTerminar;
         initComponents();
         VtnAdministrador.prepararCampos(dcNacimiento, cmbSexo, cmbCarrera, panelMaterias, sexos, carreras, materias);
-        // los 12 campos, de arriba a abajo
         campos = new JComponent[]
         {
             txtNombre, txtApPat, txtApMat, dcNacimiento, cmbSexo, txtCorreo,
             txtCalle, txtCp, cmbCarrera, cmbSemestre, txtPromedio, spMaterias
         };
 
-        // cada celda del .form: título, campo y mensaje de error
         VtnAdministrador.registrar(pnlCeldaNombre, lblTitNombre, txtNombre, lblErrNombre);
         VtnAdministrador.registrar(pnlCeldaApPat, lblTitApPat, txtApPat, lblErrApPat);
         VtnAdministrador.registrar(pnlCeldaApMat, lblTitApMat, txtApMat, lblErrApMat);
@@ -89,7 +64,6 @@ public class PnlAlumno extends javax.swing.JPanel
         VtnAdministrador.registrar(pnlCeldaPromedio, lblTitPromedio, txtPromedio, lblErrPromedio);
         VtnAdministrador.registrar(pnlCeldaMaterias, lblTitMaterias, spMaterias, lblErrMaterias);
 
-        // Esc cancela mientras el cursor esté dentro del formulario
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
                 .put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "cancelar");
         getActionMap().put("cancelar", VtnAdministrador.accion(this::pedirCerrar));
@@ -98,14 +72,12 @@ public class PnlAlumno extends javax.swing.JPanel
         actualizarVistaPasos();
     }
 
-    /** La ventana se entera de en qué paso va el usuario (para su guía). */
     public void setAlCambiarPaso(IntConsumer accion)
     {
         this.alCambiarPaso = accion;
         accion.accept(pasoActual);
     }
 
-    /** Pone el cursor en el primer campo del paso actual. */
     public void enfocar()
     {
         SwingUtilities.invokeLater(() ->
@@ -141,14 +113,6 @@ public class PnlAlumno extends javax.swing.JPanel
         super.removeNotify();
     }
 
-    // ==================================================================
-    // CAMPOS (lo que comparten los dos paneles está en VtnAdministrador)
-    // ==================================================================
-
-    /**
-     * Arma el alumno con lo capturado (nombres y calle en MAYÚSCULAS, correo
-     * en minúsculas, como los guarda la base). Se llama después de los if del botón.
-     */
     private Alumno leer(String noControl)
     {
         String apMat = VtnAdministrador.limpio(txtApMat.getText()).toUpperCase();
@@ -167,7 +131,6 @@ public class PnlAlumno extends javax.swing.JPanel
                 new Domicilio(VtnAdministrador.limpio(txtCalle.getText()).toUpperCase(), txtCp.getText().trim()));
     }
 
-    /** ¿El usuario ya escribió o eligió algo? (para preguntar antes de salir) */
     private boolean hayDatos()
     {
         for (JComponent c : campos)
@@ -216,7 +179,7 @@ public class PnlAlumno extends javax.swing.JPanel
         pnlAjustablePaso1 = new views.VtnAdministrador.PanelAjustable();
         pnlPaso1 = new javax.swing.JPanel();
         lblBarraPaso1 = new javax.swing.JLabel();
-        estilos.Estilos.estilizarBarraSeccion(lblBarraPaso1); // barra negra con texto blanco
+        estilos.Estilos.estilizarBarraSeccion(lblBarraPaso1);
         lblAyudaPaso1 = new javax.swing.JLabel();
         lblExito = new javax.swing.JLabel();
         pnlCeldaNombre = new javax.swing.JPanel();
@@ -260,7 +223,7 @@ public class PnlAlumno extends javax.swing.JPanel
         pnlAjustablePaso2 = new views.VtnAdministrador.PanelAjustable();
         pnlPaso2 = new javax.swing.JPanel();
         lblBarraPaso2 = new javax.swing.JLabel();
-        estilos.Estilos.estilizarBarraSeccion(lblBarraPaso2); // barra negra con texto blanco
+        estilos.Estilos.estilizarBarraSeccion(lblBarraPaso2);
         lblAyudaPaso2 = new javax.swing.JLabel();
         pnlCeldaCalle = new javax.swing.JPanel();
         lblTitCalle = new javax.swing.JLabel();
@@ -273,7 +236,7 @@ public class PnlAlumno extends javax.swing.JPanel
         estilos.Estilos.estilizarEtiqueta(lblTitCp);
         txtCp = views.VtnAdministrador.campoTexto("5 números, ej. 50050", 6);
         estilos.Estilos.estilizarCampo(txtCp);
-        views.VtnAdministrador.soloPermitir(txtCp, "[0-9]", 5); // el C.P. no acepta letras ni más de 5
+        views.VtnAdministrador.soloPermitir(txtCp, "[0-9]", 5);
         lblErrCp = new javax.swing.JLabel();
         lblNotaCp = new javax.swing.JLabel();
         rellenoPaso2 = new javax.swing.Box.Filler(new java.awt.Dimension(0, 0), new java.awt.Dimension(0, 0), new java.awt.Dimension(0, 32767));
@@ -281,7 +244,7 @@ public class PnlAlumno extends javax.swing.JPanel
         pnlAjustablePaso3 = new views.VtnAdministrador.PanelAjustable();
         pnlPaso3 = new javax.swing.JPanel();
         lblBarraPaso3 = new javax.swing.JLabel();
-        estilos.Estilos.estilizarBarraSeccion(lblBarraPaso3); // barra negra con texto blanco
+        estilos.Estilos.estilizarBarraSeccion(lblBarraPaso3);
         lblAyudaPaso3 = new javax.swing.JLabel();
         pnlCeldaCarrera = new javax.swing.JPanel();
         lblTitCarrera = new javax.swing.JLabel();
@@ -300,7 +263,7 @@ public class PnlAlumno extends javax.swing.JPanel
         estilos.Estilos.estilizarEtiqueta(lblTitPromedio);
         txtPromedio = views.VtnAdministrador.campoTexto("Ej. 8.5", 6);
         estilos.Estilos.estilizarCampo(txtPromedio);
-        views.VtnAdministrador.soloPermitir(txtPromedio, "[0-9.,]", 5); // solo números y punto
+        views.VtnAdministrador.soloPermitir(txtPromedio, "[0-9.,]", 5);
         lblErrPromedio = new javax.swing.JLabel();
         pnlCeldaMaterias = new javax.swing.JPanel();
         lblTitMaterias = new javax.swing.JLabel();
@@ -389,7 +352,7 @@ public class PnlAlumno extends javax.swing.JPanel
         lblExito.setOpaque(true);
         lblExito.setBorder(javax.swing.BorderFactory.createCompoundBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(0x1D7A3A), 2), javax.swing.BorderFactory.createEmptyBorder(8, 12, 8, 12)));
         estilos.Estilos.icono(lblExito, org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.CHECK_CIRCLE, 20);
-        lblExito.setVisible(false); // aviso verde: aparece después de guardar
+        lblExito.setVisible(false);
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 0;
         gridBagConstraints.gridy = 2;
@@ -823,7 +786,6 @@ public class PnlAlumno extends javax.swing.JPanel
 
         panelMaterias.setBackground(estilos.Estilos.CREMA_CLARO);
         panelMaterias.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 12, 10, 12));
-        // las casillas de materias se agregan en VtnAdministrador.prepararCampos() (salen del catálogo)
         panelMaterias.setLayout(new java.awt.GridLayout(0, 2, 12, 6));
         pnlMateriasFondo.add(panelMaterias, java.awt.BorderLayout.NORTH);
 
@@ -1080,7 +1042,6 @@ public class PnlAlumno extends javax.swing.JPanel
         {
             return;
         }
-        // los pasos 1 y 2 ya se revisaron al pulsar «Siguiente»
         VtnAdministrador.limpiarErrores(campos);
         String promedio = txtPromedio.getText();
 
@@ -1113,7 +1074,6 @@ public class PnlAlumno extends javax.swing.JPanel
         Alumno alumno = leer(null);
         ocupado(true);
 
-        // La BD puede tardar: el INSERT corre en otro hilo para no congelar la ventana
         SwingWorker<String, Void> worker = new SwingWorker<>()
         {
             @Override
@@ -1131,7 +1091,7 @@ public class PnlAlumno extends javax.swing.JPanel
                 {
                     String noControl = get();
                     log.info("Alumno {} registrado con No. Control {}", alumno.getNombre(), noControl);
-                    alTerminar.accept(alumno); // la ventana ya lo agrega a su lista
+                    alTerminar.accept(alumno);
                     preguntarQueSigue(alumno, noControl);
                 } catch (InterruptedException e)
                 {
@@ -1145,9 +1105,6 @@ public class PnlAlumno extends javax.swing.JPanel
         worker.execute();
     }//GEN-LAST:event_btnGuardarActionPerformed
 
-    // ==================================================================
-    // NAVEGACIÓN ENTRE PASOS
-    // ==================================================================
     private void actualizarVistaPasos()
     {
         ((CardLayout) pnlCards.getLayout()).show(pnlCards, String.valueOf(pasoActual));
@@ -1165,14 +1122,6 @@ public class PnlAlumno extends javax.swing.JPanel
         enfocar();
     }
 
-    /**
-     * Después de guardar se pregunta qué sigue, porque hay dos casos:
-     * - Lo normal es registrar a UNO y volver a la lista: es la opción marcada
-     * (basta con Enter) y también lo que pasa si se cierra el aviso con la X.
-     * Al volver, el alumno nuevo aparece seleccionado en la tabla con su ficha.
-     * - Si va a capturar varios seguidos, "Registrar otro alumno" deja el
-     * formulario limpio en el paso 1, con un aviso verde del que se guardó.
-     */
     private void preguntarQueSigue(Alumno alumno, String noControl)
     {
         Object[] opciones =
@@ -1197,11 +1146,10 @@ public class PnlAlumno extends javax.swing.JPanel
             btnCancelar.setText("Cerrar");
         } else
         {
-            alTerminar.accept(null); // regresa a la lista (sin preguntar: ya está guardado)
+            alTerminar.accept(null);
         }
     }
 
-    /** Si el error es del correo (repetido), se marca en el campo; si no, ventanita. */
     private void mostrarErrorAlGuardar(ExecutionException e)
     {
         Throwable causa = e.getCause();
@@ -1220,7 +1168,6 @@ public class PnlAlumno extends javax.swing.JPanel
         }
     }
 
-    /** Mientras se guarda: campos y botones bloqueados, cursor de espera. */
     private void ocupado(boolean si)
     {
         guardando = si;
@@ -1235,14 +1182,6 @@ public class PnlAlumno extends javax.swing.JPanel
         setCursor(si ? Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR) : null);
     }
 
-    /**
-     * Sale del alta. Si hay datos escritos, pregunta antes de perderlos. La
-     * usa también la ventana cuando el usuario pulsa otro botón o un filtro
-     * mientras captura.
-     *
-     * @return true si se cerró; false si el usuario decidió seguir capturando
-     * (o si se está guardando en este momento).
-     */
     public boolean pedirCerrar()
     {
         if (guardando)
@@ -1354,13 +1293,6 @@ public class PnlAlumno extends javax.swing.JPanel
     private javax.swing.JTextField txtPromedio;
     // End of variables declaration//GEN-END:variables
 
-    /**
-     * Indicador de pasos del alta: ① Datos personales —— ② Domicilio —— ③ Datos
-     * académicos. El paso actual va en turquesa y los terminados con palomita.
-     *
-     * Va aquí dentro porque solo lo usa este panel. Es public static con
-     * constructor vacío para que el .form lo pueda crear.
-     */
     public static class IndicadorPasos extends javax.swing.JPanel
     {
 
@@ -1393,7 +1325,6 @@ public class PnlAlumno extends javax.swing.JPanel
             java.awt.FontMetrics fm = g.getFontMetrics();
             int d = 28, y = (getHeight() - d) / 2, hueco = 10, separacion = 16;
 
-            // ancho de cada paso (círculo + texto) y espacio que queda para las líneas
             int[] ancho = new int[3];
             int total = 0;
             for (int i = 0; i < 3; i++)

@@ -7,7 +7,7 @@ import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.beans.PropertyChangeListener;
 import java.util.*;
-import java.util.List; // java.awt también tiene una List
+import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
 import javax.swing.*;
@@ -15,45 +15,23 @@ import model.*;
 import org.slf4j.*;
 import validaciones.ValidadorAlumno;
 
-/**
- * EDICIÓN de un alumno DENTRO de la ventana principal (no es ventana
- * emergente). Ocupa el lugar de la tabla y, mientras tanto, la ficha de la
- * derecha sigue mostrando cómo está guardado el alumno, para comparar.
- *
- * El diseño está en PnlEdicion.form (ábrelo con el diseñador de NetBeans). Los
- * campos se crean ahí; después VtnAdministrador.prepararCampos() pone las
- * opciones de los combos y las casillas de materias.
- *
- * Cómo ayuda al usuario:
- * - Todos los datos en una sola pantalla, en 3 secciones (datos personales,
- * domicilio, datos académicos), con accesos rápidos arriba para saltar a
- * cada una.
- * - Cada campo que cambia se marca en ámbar con lo que tenía antes
- * ("· CAMBIÓ (ANTES: 8.5)"), y abajo se resume qué cambió.
- * - El No. de control no se puede cambiar (es la llave de la tabla).
- * - Si algo está mal, se marca en rojo y la pantalla se desplaza hasta ahí.
- * - Guardar corre en OTRO HILO (SwingWorker): la ventana no se congela.
- *
- * Al terminar avisa a VtnAdministrador con alTerminar(alumnoGuardado), o
- * alTerminar(null) si se canceló. Enter = Guardar, Esc = Cancelar.
- */
 public class PnlEdicion extends javax.swing.JPanel
 {
 
     private static final Logger log = LoggerFactory.getLogger(PnlEdicion.class);
 
-    private static final java.awt.Color AMBAR = new java.awt.Color(0xC27C0E); // campos que cambiaron
+    private static final java.awt.Color AMBAR = new java.awt.Color(0xC27C0E); 
 
     private final AlumnoController controller;
     private final Alumno original;
-    private final JComponent[] campos;          // los 12 campos (para limpiar, bloquear, etc.)
+    private final JComponent[] campos;          
     private final Consumer<Alumno> alTerminar;
     private boolean guardando = false;
 
-    /** Al moverse con Tab, la pantalla se desplaza para que el campo se vea. */
+   
     private final PropertyChangeListener seguirFoco = e ->
     {
-        if (e.getNewValue() instanceof JComponent c && SwingUtilities.isDescendingFrom(c, this.cuerpo)) // "this.": cuerpo se declara abajo (initComponents)
+        if (e.getNewValue() instanceof JComponent c && SwingUtilities.isDescendingFrom(c, this.cuerpo)) 
         {
             mostrarEnPantalla(c);
         }
@@ -67,7 +45,7 @@ public class PnlEdicion extends javax.swing.JPanel
         this.alTerminar = alTerminar;
         initComponents();
         VtnAdministrador.prepararCampos(dcNacimiento, cmbSexo, cmbCarrera, panelMaterias, sexos, carreras, materias);
-        // los 12 campos, de arriba a abajo
+       
         campos = new JComponent[]
         {
             txtNombre, txtApPat, txtApMat, dcNacimiento, cmbSexo, txtCorreo,
@@ -77,7 +55,7 @@ public class PnlEdicion extends javax.swing.JPanel
         lblTitulo.setText("EDITANDO A " + original.getNombre());
         lblSub.setText("No. de control " + original.getNo_control() + "  ·  este número no se puede cambiar");
 
-        // cada celda del .form: título, campo y mensaje de error
+       
         VtnAdministrador.registrar(pnlCeldaNombre, lblTitNombre, txtNombre, lblErrNombre);
         VtnAdministrador.registrar(pnlCeldaNacimiento, lblTitNacimiento, dcNacimiento, lblErrNacimiento);
         VtnAdministrador.registrar(pnlCeldaApPat, lblTitApPat, txtApPat, lblErrApPat);
@@ -91,7 +69,7 @@ public class PnlEdicion extends javax.swing.JPanel
         VtnAdministrador.registrar(pnlCeldaPromedio, lblTitPromedio, txtPromedio, lblErrPromedio);
         VtnAdministrador.registrar(pnlCeldaMaterias, lblTitMaterias, spMaterias, lblErrMaterias);
 
-        // Esc cancela mientras el cursor esté dentro del panel
+        
         getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
                 .put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "cancelar");
         getActionMap().put("cancelar", VtnAdministrador.accion(this::pedirCerrar));
@@ -112,8 +90,7 @@ public class PnlEdicion extends javax.swing.JPanel
         super.addNotify();
         if (SwingUtilities.getRootPane(this) != null)
         {
-            SwingUtilities.getRootPane(this).setDefaultButton(btnGuardar); // Enter = Guardar
-        }
+            SwingUtilities.getRootPane(this).setDefaultButton(btnGuardar);  }
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addPropertyChangeListener("focusOwner", seguirFoco);
     }
 
@@ -129,14 +106,7 @@ public class PnlEdicion extends javax.swing.JPanel
         super.removeNotify();
     }
 
-    // ==================================================================
-    // CAMPOS (lo que comparten los dos paneles está en VtnAdministrador)
-    // ==================================================================
-
-    /**
-     * Arma el alumno con lo capturado (nombres y calle en MAYÚSCULAS, correo
-     * en minúsculas, como los guarda la base). Se llama después de los if del botón.
-     */
+   
     private Alumno leer(String noControl)
     {
         String apMat = VtnAdministrador.limpio(txtApMat.getText()).toUpperCase();
@@ -155,9 +125,7 @@ public class PnlEdicion extends javax.swing.JPanel
                 new Domicilio(VtnAdministrador.limpio(txtCalle.getText()).toUpperCase(), txtCp.getText().trim()));
     }
 
-    // ==================================================================
-    // LLENAR / LEER
-    // ==================================================================
+   
     private void llenar(Alumno a)
     {
         txtNombre.setText(VtnAdministrador.texto(a.getNombres()));
@@ -181,7 +149,7 @@ public class PnlEdicion extends javax.swing.JPanel
         VtnAdministrador.limpiarErrores(campos);
     }
 
-    /** Selecciona el elemento; si ya no está en el catálogo, lo agrega. */
+    
     private static <T> void seleccionar(JComboBox<T> combo, T valor)
     {
         if (valor == null)
@@ -196,10 +164,7 @@ public class PnlEdicion extends javax.swing.JPanel
         combo.setSelectedItem(valor);
     }
 
-    /**
-     * Lista de campos que cambiaron respecto al alumno original. Además pinta
-     * el título de esos campos en ámbar con "· MODIFICADO".
-     */
+    
     private List<String> cambios(Alumno o)
     {
         List<String> c = new ArrayList<>();
@@ -227,15 +192,11 @@ public class PnlEdicion extends javax.swing.JPanel
                 VtnAdministrador.formatoPromedio(o.getPromedio()));
         boolean materiasCambiaron = !new HashSet<>(VtnAdministrador.nombresMaterias(o.getMaterias()))
                 .equals(new HashSet<>(VtnAdministrador.nombresMaterias(VtnAdministrador.materiasMarcadas(spMaterias))));
-        marcar(spMaterias, materiasCambiaron, c, "Materias", null); // la lista anterior se ve en la ficha
+        marcar(spMaterias, materiasCambiaron, c, "Materias", null); 
         return c;
     }
 
-    /**
-     * Pinta el título del campo en ámbar si cambió, con lo que tenía antes:
-     * "PROMEDIO (0 A 10)  · CAMBIÓ (ANTES: 8.5)". Así no hay que recordar el
-     * dato original.
-     */
+    
     private void marcar(JComponent campo, boolean cambio, List<String> lista, String nombre, String antes)
     {
         JLabel t = (JLabel) campo.getClientProperty("titulo");
@@ -264,7 +225,6 @@ public class PnlEdicion extends javax.swing.JPanel
         }
     }
 
-    /** Compara sin importar mayúsculas ni espacios de sobra. */
     private static boolean igual(String guardado, String escrito)
     {
         return VtnAdministrador.limpio(guardado).equalsIgnoreCase(VtnAdministrador.limpio(escrito));
@@ -300,7 +260,7 @@ public class PnlEdicion extends javax.swing.JPanel
         cuerpo = new javax.swing.JPanel();
         lblAyuda = new javax.swing.JLabel();
         lblSeccionPersonales = new javax.swing.JLabel();
-        estilos.Estilos.estilizarBarraSeccion(lblSeccionPersonales); // barra negra con texto blanco
+        estilos.Estilos.estilizarBarraSeccion(lblSeccionPersonales);
         pnlCeldaNombre = new javax.swing.JPanel();
         lblTitNombre = new javax.swing.JLabel();
         estilos.Estilos.estilizarEtiqueta(lblTitNombre);
@@ -338,7 +298,7 @@ public class PnlEdicion extends javax.swing.JPanel
         estilos.Estilos.estilizarCampo(txtCorreo);
         lblErrCorreo = new javax.swing.JLabel();
         lblSeccionDomicilio = new javax.swing.JLabel();
-        estilos.Estilos.estilizarBarraSeccion(lblSeccionDomicilio); // barra negra con texto blanco
+        estilos.Estilos.estilizarBarraSeccion(lblSeccionDomicilio);
         pnlCeldaCalle = new javax.swing.JPanel();
         lblTitCalle = new javax.swing.JLabel();
         estilos.Estilos.estilizarEtiqueta(lblTitCalle);
@@ -350,10 +310,10 @@ public class PnlEdicion extends javax.swing.JPanel
         estilos.Estilos.estilizarEtiqueta(lblTitCp);
         txtCp = views.VtnAdministrador.campoTexto("5 números, ej. 50050", 6);
         estilos.Estilos.estilizarCampo(txtCp);
-        views.VtnAdministrador.soloPermitir(txtCp, "[0-9]", 5); // el C.P. no acepta letras ni más de 5
+        views.VtnAdministrador.soloPermitir(txtCp, "[0-9]", 5);
         lblErrCp = new javax.swing.JLabel();
         lblSeccionAcademicos = new javax.swing.JLabel();
-        estilos.Estilos.estilizarBarraSeccion(lblSeccionAcademicos); // barra negra con texto blanco
+        estilos.Estilos.estilizarBarraSeccion(lblSeccionAcademicos);
         pnlCeldaCarrera = new javax.swing.JPanel();
         lblTitCarrera = new javax.swing.JLabel();
         estilos.Estilos.estilizarEtiqueta(lblTitCarrera);
@@ -371,7 +331,7 @@ public class PnlEdicion extends javax.swing.JPanel
         estilos.Estilos.estilizarEtiqueta(lblTitPromedio);
         txtPromedio = views.VtnAdministrador.campoTexto("Ej. 8.5", 6);
         estilos.Estilos.estilizarCampo(txtPromedio);
-        views.VtnAdministrador.soloPermitir(txtPromedio, "[0-9.,]", 5); // solo números y punto
+        views.VtnAdministrador.soloPermitir(txtPromedio, "[0-9.,]", 5);
         lblErrPromedio = new javax.swing.JLabel();
         pnlCeldaMaterias = new javax.swing.JPanel();
         lblTitMaterias = new javax.swing.JLabel();
@@ -845,7 +805,6 @@ public class PnlEdicion extends javax.swing.JPanel
 
         panelMaterias.setBackground(estilos.Estilos.CREMA_CLARO);
         panelMaterias.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 12, 10, 12));
-        // las casillas de materias se agregan en VtnAdministrador.prepararCampos() (salen del catálogo)
         panelMaterias.setLayout(new java.awt.GridLayout(0, 2, 12, 6));
         pnlMateriasFondo.add(panelMaterias, java.awt.BorderLayout.NORTH);
 
@@ -980,7 +939,6 @@ public class PnlEdicion extends javax.swing.JPanel
                     "Sin cambios", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        // de arriba hacia abajo; se detiene en el primer error (el cursor va ahí)
         VtnAdministrador.limpiarErrores(campos);
         String nombre = VtnAdministrador.limpio(txtNombre.getText());
         String apPat = VtnAdministrador.limpio(txtApPat.getText());
@@ -1160,7 +1118,7 @@ public class PnlEdicion extends javax.swing.JPanel
                     log.error("Error al actualizar alumno", e);
                     if (msg.toLowerCase().contains("correo"))
                     {
-                        VtnAdministrador.marcarError(txtCorreo, msg); // también le pone el cursor
+                        VtnAdministrador.marcarError(txtCorreo, msg);
                         lblResumen.setText("<html><font color='#B42318'><b>No se guardó:</b></font> " + msg + "</html>");
                     } else
                     {
@@ -1173,16 +1131,16 @@ public class PnlEdicion extends javax.swing.JPanel
         worker.execute();
     }//GEN-LAST:event_btnGuardarActionPerformed
 
-    /** Lleva la pantalla a una sección (queda arriba) y pone el cursor en su primer campo. */
+    
     private void irASeccion(JComponent seccion, JComponent primerCampo)
     {
         Rectangle r = SwingUtilities.convertRectangle(seccion.getParent(), seccion.getBounds(), cuerpo);
-        r.height = scroll.getViewport().getHeight(); // la sección queda arriba
+        r.height = scroll.getViewport().getHeight(); 
         cuerpo.scrollRectToVisible(r);
         primerCampo.requestFocusInWindow();
     }
 
-    /** Desplaza la pantalla para que se vea la celda completa del campo (título + error). */
+    
     private void mostrarEnPantalla(Component c)
     {
         Component celda = c;
@@ -1193,14 +1151,12 @@ public class PnlEdicion extends javax.swing.JPanel
         if (celda.getParent() == cuerpo)
         {
             Rectangle r = celda.getBounds();
-            r.grow(0, 16); // un poco de aire arriba (título) y abajo (mensaje de error)
+            r.grow(0, 16); 
             cuerpo.scrollRectToVisible(r);
         }
     }
 
-    // ==================================================================
-    // CAMBIOS
-    // ==================================================================
+    
     private void actualizarResumen()
     {
         if (guardando)
@@ -1212,11 +1168,10 @@ public class PnlEdicion extends javax.swing.JPanel
                 ? "Sin cambios todavía. Modifica lo que necesites y pulsa «Guardar cambios»."
                 : "<html><font color='#C27C0E'><b>" + c.size() + (c.size() == 1 ? " cambio" : " cambios")
                 + " sin guardar:</b></font> " + String.join(", ", c) + "</html>");
-        // "Deshacer cambios" solo aparece cuando hay algo que deshacer
         btnRestablecer.setVisible(!c.isEmpty());
     }
 
-    /** Mientras se guarda: campos y botones bloqueados un momento, cursor de espera. */
+    
     private void ocupado(boolean si)
     {
         guardando = si;

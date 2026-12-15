@@ -2,16 +2,12 @@ package exception;
 
 import java.sql.SQLException;
 
-/**
- * Convierte los errores de Oracle 19c en mensajes que entiende cualquier persona.
- */
 public class MensajesError
 {
 
     public static final String SIN_CONEXION = "No hay conexión con la base de datos Oracle 19c. "
             + "Verifica que el servicio y el listener estén iniciados (localhost:1522/orcl19c).";
 
-    /** Las vistas buscan esta constante para avisar si falta algo en el esquema. */
     public static final String ACTUALIZAR_BD = "Verifica que hayas ejecutado el script de Oracle 19c "
             + "para el usuario TP_U3_AD.";
 

@@ -6,29 +6,21 @@ import java.util.Date;
 import java.util.List;
 import java.util.regex.Pattern;
 
-/**
- * Reglas de los datos del alumno. Son las MISMAS que revisa la base de datos
- * (CHECK del script), así el usuario ve el error junto al campo antes de
- * guardar y no un error de la base de datos.
- */
 public class ValidadorAlumno
-{//Cuando se importe es para decir donde vive, como es static no necesito instanciar
+{
 
     private static final Pattern NOMBRE
             = Pattern.compile("^\\p{L}+(\\s\\p{L}+)*$");
 
-    /** Igual que CK_EST_CORREO del script. */
     private static final Pattern CORREO
             = Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
 
     private static final Pattern NUMERICOS
             = Pattern.compile("^\\d+$");
 
-    /** Igual que CK_DOM_CP del script. */
     private static final Pattern CODIGO_POSTAL
             = Pattern.compile("^\\d{5}$");
 
-    /** Promedio con hasta 2 decimales (la columna es NUMBER(4,2)). */
     private static final Pattern PROMEDIO
             = Pattern.compile("^\\d{1,2}([.,]\\d{1,2})?$");
 
@@ -51,7 +43,6 @@ public class ValidadorAlumno
         return nombre != null && NOMBRE.matcher(nombre.trim()).matches();
     }
 
-    /** Para textos con límite de caracteres (VARCHAR2(n) en la tabla). */
     public static boolean largoValido(String texto, int maximo)
     {
         return texto == null || texto.trim().length() <= maximo;
@@ -67,7 +58,6 @@ public class ValidadorAlumno
         return cp != null && CODIGO_POSTAL.matcher(cp.trim()).matches();
     }
 
-    /** La calle debe traer el número de casa (un dígito) o "S/N". */
     public static boolean calleConNumero(String calle)
     {
         if (esVacio(calle))
@@ -83,22 +73,18 @@ public class ValidadorAlumno
         return semestre >= 1 && semestre <= 12;
     }
 
-    /**
-     * Devuelve el promedio si es un número de 0 a 10 (acepta punto o coma y
-     * hasta 2 decimales). Si no es válido devuelve null.
-     */
     public static Double promedioValido(String promedio)
     {
         if (esVacio(promedio) || !PROMEDIO.matcher(promedio.trim()).matches())
         {
-            return null; //esta vacio o no es numerico
+            return null;
         }
         double dpromedio = Double.parseDouble(promedio.trim().replace(',', '.'));
         if (dpromedio >= 0 && dpromedio <= PROMEDIO_MAXIMO)
         {
-            return dpromedio; //Sin problemas
+            return dpromedio;
         }
-        return null; //debe estar dentro del rango
+        return null;
     }
 
     public static boolean seleccionCb(int ind)
@@ -111,13 +97,11 @@ public class ValidadorAlumno
         return materias == null || materias.isEmpty();
     }
 
-    //Este revisa que el usuario haya seleccionado una fecha
     public static boolean fechaVacia(Date fechaNacimiento)
     {
         return fechaNacimiento == null;
     }
 
-    //Este revisa que la fecha introducida no sea mayor al dia de hoy
     public static boolean fechaFutura(Date fechaNacimiento)
     {
         if (fechaNacimiento != null)
@@ -138,7 +122,6 @@ public class ValidadorAlumno
         return false;
     }
 
-    /** true si la persona tiene menos de EDAD_MINIMA años (ej. se dejó la fecha de hoy). */
     public static boolean muyJoven(Date fechaNacimiento)
     {
         if (fechaNacimiento != null)

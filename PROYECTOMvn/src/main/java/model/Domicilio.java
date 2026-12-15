@@ -1,8 +1,5 @@
 package model;
 
-/**
- * Domicilio del alumno (tabla DOMICILIOS): calle con número y código postal.
- */
 public class Domicilio
 {
 
@@ -25,7 +22,6 @@ public class Domicilio
         return codigoPostal;
     }
 
-    /** "AV. REFORMA 123, C.P. 06000" */
     @Override
     public String toString()
     {

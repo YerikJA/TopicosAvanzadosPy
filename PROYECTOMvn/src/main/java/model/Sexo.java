@@ -2,10 +2,6 @@ package model;
 
 import java.util.Objects;
 
-/**
- * Elemento del catálogo CAT_SEXOS. Es aparte de ItemCatalogo porque su clave
- * es una letra ('H', 'M') y no un número.
- */
 public class Sexo
 {
 

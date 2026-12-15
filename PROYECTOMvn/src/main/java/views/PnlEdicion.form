@@ -540,7 +540,7 @@
                         </Property>
                       </Properties>
                       <AuxValues>
-                        <AuxValue name="JavaCodeGenerator_CreateCodeCustom" type="java.lang.String" value="views.VtnAdministrador.campoTexto(&quot;Ej. Peña  (si no tiene, déjalo vacío)&quot;, 16)"/>
+                        <AuxValue name="JavaCodeGenerator_CreateCodeCustom" type="java.lang.String" value="views.VtnAdministrador.campoTexto(&quot;Ej. Pe&#xf1;a  (si no tiene, d&#xe9;jalo vac&#xed;o)&quot;, 16)"/>
                         <AuxValue name="JavaCodeGenerator_CreateCodePost" type="java.lang.String" value="estilos.Estilos.estilizarCampo(txtApMat);"/>
                       </AuxValues>
                       <Constraints>
@@ -607,8 +607,8 @@
                         </Property>
                       </Properties>
                       <AuxValues>
-                        <AuxValue name="JavaCodeGenerator_TypeParameters" type="java.lang.String" value="&lt;model.Sexo&gt;"/>
                         <AuxValue name="JavaCodeGenerator_CreateCodePost" type="java.lang.String" value="views.VtnAdministrador.estilizarCombo(cmbSexo);"/>
+                        <AuxValue name="JavaCodeGenerator_TypeParameters" type="java.lang.String" value="&lt;model.Sexo&gt;"/>
                       </AuxValues>
                       <Constraints>
                         <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout" value="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout$BorderConstraintsDescription">
@@ -844,7 +844,7 @@
                         </Property>
                       </Properties>
                       <AuxValues>
-                        <AuxValue name="JavaCodeGenerator_CreateCodeCustom" type="java.lang.String" value="views.VtnAdministrador.campoTexto(&quot;5 números, ej. 50050&quot;, 6)"/>
+                        <AuxValue name="JavaCodeGenerator_CreateCodeCustom" type="java.lang.String" value="views.VtnAdministrador.campoTexto(&quot;5 n&#xfa;meros, ej. 50050&quot;, 6)"/>
                         <AuxValue name="JavaCodeGenerator_CreateCodePost" type="java.lang.String" value="estilos.Estilos.estilizarCampo(txtCp);&#xa;views.VtnAdministrador.soloPermitir(txtCp, &quot;[0-9]&quot;, 5); // el C.P. no acepta letras ni m&#xe1;s de 5"/>
                       </AuxValues>
                       <Constraints>
@@ -929,8 +929,8 @@
                         </Property>
                       </Properties>
                       <AuxValues>
-                        <AuxValue name="JavaCodeGenerator_TypeParameters" type="java.lang.String" value="&lt;model.ItemCatalogo&gt;"/>
                         <AuxValue name="JavaCodeGenerator_CreateCodePost" type="java.lang.String" value="views.VtnAdministrador.estilizarCombo(cmbCarrera);"/>
+                        <AuxValue name="JavaCodeGenerator_TypeParameters" type="java.lang.String" value="&lt;model.ItemCatalogo&gt;"/>
                       </AuxValues>
                       <Constraints>
                         <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout" value="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout$BorderConstraintsDescription">
@@ -1014,8 +1014,8 @@
                         </Property>
                       </Properties>
                       <AuxValues>
-                        <AuxValue name="JavaCodeGenerator_TypeParameters" type="java.lang.String" value="&lt;String&gt;"/>
                         <AuxValue name="JavaCodeGenerator_CreateCodePost" type="java.lang.String" value="views.VtnAdministrador.estilizarCombo(cmbSemestre);"/>
+                        <AuxValue name="JavaCodeGenerator_TypeParameters" type="java.lang.String" value="&lt;String&gt;"/>
                       </AuxValues>
                       <Constraints>
                         <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout" value="org.netbeans.modules.form.compat2.layouts.DesignBorderLayout$BorderConstraintsDescription">

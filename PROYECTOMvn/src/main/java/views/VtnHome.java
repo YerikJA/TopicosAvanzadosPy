@@ -14,8 +14,8 @@ public class VtnHome extends javax.swing.JFrame
     {
         initComponents();
         controllerGeneral = controller;
-        Estilos.estilizarVentana(this);   // fondo crema + centrada
-        getRootPane().setDefaultButton(jBtt_Administrador1);   // Enter activa el botón
+        Estilos.estilizarVentana(this);
+        getRootPane().setDefaultButton(jBtt_Administrador1);
     }
 
     @SuppressWarnings("unchecked")
@@ -30,11 +30,11 @@ public class VtnHome extends javax.swing.JFrame
         jL_Subtitulo = new javax.swing.JLabel();
         jL_Pie = new javax.swing.JLabel();
         jPanel_Derecho = new javax.swing.JPanel();
-        estilos.Estilos.estilizarFondo(jPanel_Derecho); // fondo crema
+        estilos.Estilos.estilizarFondo(jPanel_Derecho);
         jL_Guia = new javax.swing.JLabel();
         estilos.Estilos.estilizarEtiqueta(jL_Guia);
         jP_Tarjeta = new javax.swing.JPanel();
-        estilos.Estilos.estilizarPanelConSombra(jP_Tarjeta); // tarjeta con sombra
+        estilos.Estilos.estilizarPanelConSombra(jP_Tarjeta);
         jBtt_Administrador1 = new javax.swing.JButton();
         estilos.Estilos.estilizarBotonPrincipal(jBtt_Administrador1);
 
